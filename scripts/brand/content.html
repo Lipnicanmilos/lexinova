@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>LexiNova obsahové video</title>
+<style>
+  /* Obsahové video na Instagram (Reels), 1080 × 1920. Dva formáty z jedných dát:
+     „slova" = päť slovíčok na tému, „kviz" = Vieš, čo znamená…? s odpočtom.
+     Snímky skladá scripts/make_content_reel.py: zavolá window.setData(dáta)
+     a potom window.render(t) pre každý čas. Bez skriptu sa v prehliadači
+     prehráva ukážka dokola (?format=kviz prepne formát).
+     Dôležité veci sú medzi y 250 a 1600, hore a dole kreslí Instagram svoje
+     ovládanie. Farby a písma sú tie isté ako v appke a v reels.html. */
+  @font-face { font-family: 'Space Grotesk'; font-weight: 300 700; src: url('../../app/static/fonts/space-grotesk-latin.woff2') format('woff2'); }
+  @font-face { font-family: 'Space Grotesk'; font-weight: 300 700; src: url('../../app/static/fonts/space-grotesk-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA; }
+  @font-face { font-family: 'Inter'; font-weight: 100 900; src: url('../../app/static/fonts/inter-latin.woff2') format('woff2'); }
+  @font-face { font-family: 'Inter'; font-weight: 100 900; src: url('../../app/static/fonts/inter-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA; }
+  :root {
+    --bg: #82d3cb; --text: #0e2f2e; --muted: #1c4a47; --primary: #0f7c74; --primary-ink: #0a4f4b;
+    --cta: #fbe700; --cta-ink: #123a37; --cta-edge: #c7b100; --surface: #fff; --surface-2: #e4f6f3;
+    --know: #2f9e6a; --know-soft: #e6f5ec; --know-ink: #17643f;
+    --display: 'Space Grotesk', sans-serif; --body: 'Inter', sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; }
+  body { position: relative; background: var(--bg); color: var(--text); font-family: var(--body); }
+  .abs { position: absolute; will-change: transform, opacity; }
+  [hidden] { display: none !important; }
+
+  .bigword { left: 0; right: 0; top: 40px; text-align: center; color: #fff; font-family: var(--display); font-size: 400px; font-weight: 700; line-height: 1; letter-spacing: -.02em; transform-origin: top; opacity: .55; }
+  .glow { width: 900px; height: 900px; left: 90px; top: 700px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.35), rgba(255,255,255,0) 65%); }
+
+  /* Úvod */
+  .hook { left: 80px; right: 80px; top: 620px; font-family: var(--display); font-weight: 700; letter-spacing: -.03em; line-height: 1.02; }
+  .hook > div { will-change: transform, opacity; }
+  .hook .l1 { font-size: 78px; color: var(--primary-ink); }
+  .hook .l2 { font-size: 156px; margin-top: 18px; }
+  .pill { display: inline-block; padding: 12px 38px 20px; border-radius: 36px; background: var(--cta); color: var(--cta-ink); box-shadow: 0 12px 0 var(--cta-edge), 0 34px 50px -18px rgba(8,74,70,.6); }
+  .hook .l3 { margin-top: 34px; font-size: 98px; transform-origin: 20% 60%; }
+
+  /* Počítadlo a bodky */
+  .count { left: 0; right: 0; top: 330px; display: flex; justify-content: center; }
+  .count span { padding: 18px 40px; border-radius: 999px; background: var(--text); color: #fff; font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums; box-shadow: 0 22px 40px -16px rgba(8,74,70,.7); }
+  .dots { left: 0; right: 0; top: 1490px; display: flex; justify-content: center; gap: 22px; }
+  .dots i { width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.55); box-shadow: inset 0 0 0 3px rgba(14,47,46,.25); }
+  .dots i.on { background: var(--text); box-shadow: none; }
+
+  /* Kartička slova */
+  .wcard { left: 90px; width: 900px; top: 500px; height: 860px; border-radius: 64px; padding: 90px 80px; display: flex; flex-direction: column; justify-content: center; gap: 30px;
+           background: var(--tone); color: var(--tone-ink); box-shadow: inset 0 4px 0 rgba(255,255,255,.35), 0 16px 0 color-mix(in srgb, var(--tone) 76%, #000), 0 50px 80px -30px rgba(8,74,70,.7); }
+  .tone-0 { --tone: var(--cta); --tone-ink: var(--cta-ink); --act: var(--cta-ink); --act-ink: var(--cta); }
+  .tone-1 { --tone: var(--surface); --tone-ink: var(--text); --act: var(--cta); --act-ink: var(--cta-ink); }
+  .tone-2 { --tone: var(--primary); --tone-ink: #fff; --act: var(--cta); --act-ink: var(--cta-ink); }
+  .wcard .speak { position: absolute; right: 60px; top: 60px; width: 120px; height: 120px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--act); color: var(--act-ink); }
+  .wcard .speak svg { width: 60px; height: 60px; }
+  /* Veľkosť slova dorovná fitWord(), aby sa nelámalo uprostred. */
+  .wcard .word { font-family: var(--display); font-size: 132px; font-weight: 700; letter-spacing: -.035em; line-height: 1.02; padding-right: 110px; white-space: nowrap; }
+  .wcard .tr { font-size: 76px; font-weight: 800; line-height: 1.12; letter-spacing: -.01em; }
+  .wcard .tr::before { content: "= "; opacity: .55; }
+  .wcard .sent { font-size: 52px; line-height: 1.36; opacity: .92; }
+  .wcard .sent b { font-weight: 800; }
+
+  /* Kvíz */
+  .qhead { left: 80px; right: 80px; top: 380px; text-align: center; font-family: var(--display); font-weight: 700; letter-spacing: -.03em; }
+  .qhead .l1 { font-size: 92px; }
+  .qhead .qword { margin-top: 34px; font-size: 128px; line-height: 1.05; white-space: nowrap; }
+  .qhead .q { color: var(--primary-ink); }
+  .opts { left: 110px; right: 110px; top: 900px; display: flex; flex-direction: column; gap: 34px; }
+  .opt { display: flex; align-items: center; gap: 34px; padding: 34px 44px; border-radius: 40px; background: var(--surface); color: var(--text); font-size: 64px; font-weight: 700; letter-spacing: -.01em;
+         box-shadow: 0 10px 0 rgba(14,47,46,.22), 0 28px 40px -20px rgba(8,74,70,.55); will-change: transform, opacity; }
+  .opt i { flex: none; width: 92px; height: 92px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--surface-2); color: var(--primary-ink); font-family: var(--display); font-style: normal; font-size: 52px; }
+  .opt.right { background: var(--know-soft); color: var(--know-ink); box-shadow: 0 10px 0 var(--know), 0 28px 40px -20px rgba(8,74,70,.55); }
+  .opt.right i { background: var(--know); color: #fff; }
+  .timer { left: 0; right: 0; top: 1470px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+  .ring { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--text) calc(var(--p, 0) * 1%), rgba(255,255,255,.55) 0); }
+  .ring b { width: 116px; height: 116px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font-family: var(--display); font-size: 72px; }
+  .timer span { font-size: 42px; font-weight: 700; color: var(--primary-ink); }
+  .explain { left: 110px; right: 110px; top: 1490px; padding: 34px 44px; border-radius: 40px; background: var(--text); color: #fff; font-size: 44px; line-height: 1.38; }
+  .explain b { color: var(--cta); }
+
+  /* Záver */
+  .end { left: 0; right: 0; top: 520px; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 90px; }
+  .end > * { will-change: transform, opacity; }
+  .end .save { font-family: var(--display); font-size: 104px; font-weight: 700; letter-spacing: -.03em; line-height: 1.04; }
+  .end .sub { margin-top: 34px; font-size: 50px; font-weight: 600; color: var(--primary-ink); line-height: 1.3; }
+  .end img { margin-top: 90px; width: 220px; height: 220px; border-radius: 56px; box-shadow: 0 40px 60px -24px rgba(8,74,70,.8); }
+  .end h1 { margin-top: 40px; font-family: var(--display); font-size: 104px; font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+  .end h1 span { color: var(--primary-ink); }
+  .end .link { margin-top: 50px; padding: 30px 62px; border-radius: 999px; background: var(--cta); color: var(--cta-ink); font-size: 54px; font-weight: 800; box-shadow: 0 12px 0 var(--cta-edge), 0 40px 60px -20px rgba(8,74,70,.7); }
+</style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="i-speak" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 010 7M18.3 5.8a9 9 0 010 12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <div class="abs bigword" id="bigword">LEXI</div>
+  <div class="abs glow" id="glow"></div>
+
+  <!-- formát „slova" -->
+  <section class="abs hook" id="hook">
+    <div class="l1" id="h1"></div>
+    <div class="l2" id="h2"></div>
+    <div class="l3 pill" id="h3"></div>
+  </section>
+  <div class="abs count" id="count"><span id="countText"></span></div>
+  <div id="cards"></div>
+  <div class="abs dots" id="dots"></div>
+
+  <!-- formát „kviz" -->
+  <section class="abs qhead" id="qhead">
+    <div class="l1" id="qAsk"></div>
+    <div class="qword" id="qWord"><span class="pill" id="qPill"></span><span class="q">?</span></div>
+  </section>
+  <div class="abs opts" id="opts"></div>
+  <div class="abs timer" id="timer"><div class="ring" id="ring"><b id="ringNum">3</b></div><span id="timerText"></span></div>
+  <div class="abs explain" id="explain"></div>
+
+  <section class="abs end" id="end">
+    <div class="save" id="endSave"></div>
+    <div class="sub" id="endSub"></div>
+    <img id="logo" src="logo.svg" alt="">
+    <h1 id="name">Lexi<span>Nova</span></h1>
+    <div class="link" id="endLink"></div>
+  </section>
+
+<script>
+  const TEXTS = {
+    hookLang: 'Angličtina',
+    hookCount: n => `${n} slovíčok`,
+    ask: 'Vieš, čo znamená',
+    comment: 'Napíš odpoveď do komentárov',
+    saveWords: 'Ulož si ich',
+    saveQuiz: 'Vedel si to?',
+    subWords: 'Zopakuj si ich s kartičkami a vetami.',
+    subQuiz: 'Ďalšie slovíčka každý deň za päť minút.',
+    link: 'Odkaz v profile',
+  };
+  const SAMPLE = {
+    slova: {
+      format: 'slova', topic: 'na letisku', lang: 'en',
+      words: [
+        { word: 'boarding pass', tr: 'palubný lístok', sentence: 'Please show your boarding pass at the gate.' },
+        { word: 'gate', tr: 'brána, východ', sentence: 'Our flight leaves from gate five.' },
+        { word: 'luggage', tr: 'batožina', sentence: 'My luggage is too heavy.' },
+        { word: 'delay', tr: 'meškanie', sentence: 'There is a two-hour delay.' },
+        { word: 'check in', tr: 'zaregistrovať sa', sentence: 'You need to check in two hours before.' },
+      ],
+    },
+    kviz: {
+      format: 'kviz', lang: 'en',
+      word: 'although', options: ['preto', 'hoci', 'okrem'], answer: 1,
+      sentence: 'Although it was late, we went out.',
+    },
+  };
+
+  // Časovanie. Všetko je funkcia času t, takže snímky nezávisia od rýchlosti počítača.
+  const HOOK = 2.4, PER_WORD = 3.0, END_LEN = 3.2;
+  const Q = { ask: .15, word: .55, opts: 1.3, timerFrom: 2.2, timerTo: 5.2, reveal: 5.3, end: 8.8 };
+
+  const $ = id => document.getElementById(id);
+  const clamp = x => Math.min(1, Math.max(0, x));
+  const outCubic = x => 1 - Math.pow(1 - x, 3);
+  const inOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const back = x => { const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+  const lerp = (a, b, x) => a + (b - a) * x;
+  const span = (t, a, b) => clamp((t - a) / (b - a));
+  const set = (el, transform, opacity) => { el.style.transform = transform; el.style.opacity = opacity; };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const LETTERS = 'ABCD';
+
+  let DATA = null;
+
+  /* Zvýrazní slovo vo vete, aj s koncovkou (book → booked). Anglické „to" pred
+     slovesom sa vo vete väčšinou neopakuje, preto sa hľadá bez neho. */
+  function markWord(sentence, word) {
+    const safe = esc(sentence);
+    const core = esc(word).replace(/^to\s+/i, '');
+    const re = new RegExp(`\\b(${core.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\w*)`, 'i');
+    return safe.replace(re, '<b>$1</b>');
+  }
+
+  /* Nové dáta → nový obsah stránky, dĺžka videa a kedy čo vysloviť. */
+  window.setData = function (data) {
+    DATA = data;
+    const quiz = data.format === 'kviz';
+    ['hook', 'count', 'cards', 'dots'].forEach(id => { $(id).hidden = quiz; });
+    ['qhead', 'opts', 'timer', 'explain'].forEach(id => { $(id).hidden = !quiz; });
+    window.VOICE = [];
+
+    if (quiz) {
+      $('qAsk').textContent = TEXTS.ask;
+      $('qPill').textContent = data.word;
+      $('opts').innerHTML = data.options.map((o, i) =>
+        `<div class="opt" id="opt${i}"><i>${LETTERS[i]}</i><span>${esc(o)}</span></div>`).join('');
+      $('timerText').textContent = TEXTS.comment;
+      $('explain').innerHTML = `<b>${esc(data.word)}</b> = ${esc(data.options[data.answer])}`
+        + (data.sentence ? `<br>${markWord(data.sentence, data.word).replace(/<b>/, '<b style="color:#fff">')}` : '');
+      $('endSave').textContent = TEXTS.saveQuiz;
+      $('endSub').textContent = TEXTS.subQuiz;
+      window.DURATION = Q.end + END_LEN;
+      window.VOICE.push({ t: Q.word + .25, text: data.word, lang: data.lang });
+      if (data.sentence) window.VOICE.push({ t: Q.reveal + .6, text: data.sentence, lang: data.lang });
+    } else {
+      const n = data.words.length;
+      $('h1').textContent = TEXTS.hookLang;
+      $('h2').textContent = TEXTS.hookCount(n);
+      $('h3').textContent = data.topic;
+      $('cards').innerHTML = data.words.map((w, i) => `
+        <div class="abs wcard tone-${i % 3}" id="card${i}">
+          <span class="speak" id="speak${i}"><svg><use href="#i-speak"/></svg></span>
+          <div class="word">${esc(w.word)}</div>
+          <div class="tr" id="tr${i}">${esc(w.tr)}</div>
+          ${w.sentence ? `<div class="sent" id="sent${i}">${markWord(w.sentence, w.word)}</div>` : ''}
+        </div>`).join('');
+      $('dots').innerHTML = data.words.map((_, i) => `<i id="dot${i}"></i>`).join('');
+      $('endSave').textContent = TEXTS.saveWords;
+      $('endSub').textContent = TEXTS.subWords;
+      window.DURATION = HOOK + n * PER_WORD + END_LEN;
+      data.words.forEach((w, i) => window.VOICE.push({ t: HOOK + i * PER_WORD + .4, text: w.word, lang: data.lang }));
+    }
+    $('endLink').textContent = TEXTS.link;
+    document.querySelectorAll('.wcard .word, #qWord').forEach(fitWord);
+    window.render(0);
+  };
+
+  /* Zmenší písmo, kým sa slovo zmestí na šírku; dlhé frázy sa radšej zalomia
+     medzi slovami (najviac na dva riadky), nie uprostred slova. */
+  function fitWord(el) {
+    el.style.fontSize = '';
+    el.style.whiteSpace = 'nowrap';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    const max = el.parentElement.clientWidth - 40;
+    const width = () => el.scrollWidth;
+    while (width() > max && size > 96) { size -= 4; el.style.fontSize = size + 'px'; }
+    if (width() > max) { el.style.whiteSpace = 'normal'; }
+  }
+
+  function renderEnd(t, start) {
+    const show = (el, a, dy = 50) => { const x = outCubic(span(t, start + a, start + a + .45)); set(el, `translateY(${(1 - x) * dy}px)`, x); };
+    show($('endSave'), .05); show($('endSub'), .3);
+    const lg = span(t, start + .55, start + 1.05);
+    set($('logo'), `scale(${lg ? back(lg) : 0}) rotate(${(1 - outCubic(lg)) * -20}deg)`, clamp(lg * 3));
+    show($('name'), .8);
+    const bx = span(t, start + 1.05, start + 1.5);
+    const pulse = t > start + 1.7 ? 1 + .035 * Math.sin((t - start - 1.7) * Math.PI * 2.2) : 1;
+    set($('endLink'), `scale(${(bx ? back(bx) : 0) * pulse})`, clamp(bx * 3));
+  }
+
+  function renderWords(t) {
+    const words = DATA.words, n = words.length;
+    const h = (el, a) => { const x = span(t, a, a + .5); set(el, `translateY(${lerp(60, 0, outCubic(x))}px)`, outCubic(x)); };
+    h($('h1'), .1); h($('h2'), .45);
+    const x3 = span(t, .9, 1.45);
+    set($('h3'), `scale(${x3 ? back(x3) : 0}) rotate(${lerp(-8, -2, outCubic(x3))}deg)`, clamp(x3 * 3));
+    const hookOut = inOut(span(t, HOOK - .45, HOOK - .05));
+    $('hook').style.transform = `translateY(${-160 * hookOut}px)`;
+    $('hook').style.opacity = 1 - hookOut;
+
+    const endAt = HOOK + n * PER_WORD;
+    const idx = Math.min(n - 1, Math.max(0, Math.floor((t - HOOK) / PER_WORD)));
+    const inWords = t >= HOOK - .2 && t < endAt;
+    const cv = Math.min(span(t, HOOK - .2, HOOK + .2), 1 - span(t, endAt - .3, endAt));
+    set($('count'), `translateY(${(1 - cv) * -30}px)`, cv);
+    $('countText').textContent = `${idx + 1} / ${n}`;
+    set($('dots'), 'none', cv);
+    words.forEach((w, i) => {
+      $('dot' + i).classList.toggle('on', inWords && i <= idx);
+      const s = HOOK + i * PER_WORD;
+      const enter = inOut(span(t, s - .25, s + .3));
+      const leave = inOut(span(t, s + PER_WORD - .3, s + PER_WORD + .2));
+      const card = $('card' + i);
+      const x = (1 - enter) * 1100 - leave * 1100;
+      const r = (1 - enter) * 9 - leave * 7;
+      set(card, `translateX(${x}px) rotate(${r}deg)`, enter > 0 && leave < 1 ? 1 : 0);
+      const tr = outCubic(span(t, s + 1.0, s + 1.35));
+      set($('tr' + i), `translateY(${(1 - tr) * 26}px)`, tr);
+      const sent = $('sent' + i);
+      if (sent) { const sx = outCubic(span(t, s + 1.35, s + 1.7)); set(sent, `translateY(${(1 - sx) * 26}px)`, sx); }
+      // Reproduktor pulzuje, keď zaznie slovo.
+      const v = span(t, s + .4, s + 1.1);
+      $('speak' + i).style.transform = `scale(${1 + .16 * Math.sin(v * Math.PI)})`;
+    });
+
+    $('end').style.opacity = t >= endAt - .15 ? 1 : 0;
+    renderEnd(t, endAt - .2);
+  }
+
+  function renderQuiz(t) {
+    const askX = outCubic(span(t, Q.ask, Q.ask + .45));
+    set($('qAsk'), `translateY(${(1 - askX) * 50}px)`, askX);
+    const wx = span(t, Q.word, Q.word + .55);
+    set($('qWord'), `scale(${wx ? back(wx) : 0}) rotate(${lerp(-6, -1.5, outCubic(wx))}deg)`, clamp(wx * 3));
+    const out = inOut(span(t, Q.end - .45, Q.end - .05));
+    $('qhead').style.opacity = 1 - out;
+    $('opts').style.opacity = 1 - out;
+
+    const right = t >= Q.reveal;
+    DATA.options.forEach((_, i) => {
+      const o = $('opt' + i);
+      const a = Q.opts + i * .25;
+      const x = span(t, a, a + .5);
+      const isAnswer = i === DATA.answer;
+      o.classList.toggle('right', right && isAnswer);
+      const fade = right && !isAnswer ? .35 : 1;
+      const bump = right && isAnswer ? 1 + .06 * Math.sin(span(t, Q.reveal, Q.reveal + .5) * Math.PI) : 1;
+      set(o, `translateX(${(1 - (x ? back(x) : 0)) * (i % 2 ? 900 : -900)}px) scale(${bump})`, clamp(x * 3) * fade);
+    });
+
+    const tv = Math.min(span(t, Q.timerFrom - .3, Q.timerFrom), 1 - span(t, Q.reveal - .2, Q.reveal));
+    set($('timer'), `translateY(${(1 - tv) * 30}px)`, tv);
+    const left = Math.max(0, Q.timerTo - t);
+    $('ringNum').textContent = Math.max(1, Math.ceil(left));
+    $('ring').style.setProperty('--p', (100 * left / (Q.timerTo - Q.timerFrom)).toFixed(1));
+
+    const ex = Math.min(outCubic(span(t, Q.reveal + .3, Q.reveal + .75)), 1 - out);
+    set($('explain'), `translateY(${(1 - ex) * 40}px)`, ex);
+
+    $('end').style.opacity = t >= Q.end - .2 ? 1 : 0;
+    renderEnd(t, Q.end - .25);
+  }
+
+  window.render = function (t) {
+    if (!DATA) return;
+    set($('bigword'), `translateY(${lerp(0, -60, t / window.DURATION)}px) scaleY(1.5)`, .55);
+    set($('glow'), `scale(${1 + .08 * Math.sin(t * 1.2)})`, .9);
+    if (DATA.format === 'kviz') renderQuiz(t); else renderWords(t);
+  };
+
+  const params = new URLSearchParams(location.search);
+  window.setData(SAMPLE[params.get('format') === 'kviz' ? 'kviz' : 'slova']);
+  if (!params.has('render')) {
+    const start = performance.now();
+    const loop = now => { window.render(((now - start) / 1000) % (window.DURATION + 1)); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+</script>
+</body>
+</html>
