@@ -15,9 +15,10 @@ Alebo z vlastného JSON súboru v tvare, aký čaká window.setData v šablóne.
     venv\\Scripts\\python.exe scripts\\make_content_reel.py slova --json moja-sada.json
 
 Ffmpeg s H.264 hľadá rovnako ako make_reels.py (--pylib s imageio-ffmpeg alebo
---ffmpeg). Výslovnosť číta hlas Windowsu (System.Speech: angličtina Zira,
-nemčina Hedda); bez neho alebo s --bez-hlasu je stopa tichá. Hudbu pridaj
-v Meta Business Suite a hlasitosť pôvodného zvuku tam nechaj vyššiu.
+--ffmpeg). Video je bez hlasu, zvuk je tichá stopa a hudbu pridáš v Meta
+Business Suite. S --s-hlasom prečíta výslovnosť hlas Windowsu (System.Speech:
+angličtina Zira, nemčina Hedda) a pri slove pribudne ikona reproduktora;
+predvolene je vypnutý (od 19. 11. 2026), lebo znie roboticky.
 
 Výstup ide do scripts/brand/instagram/ (v gite nie je): <názov>.mp4 a obálka
 <názov>-cover.png s úvodnou otázkou, nie s logom.
@@ -131,7 +132,7 @@ def main():
     parser.add_argument("--seed", type=int, default=1, help="náhoda pre kvíz")
     parser.add_argument("--json", help="vlastné dáta namiesto témy")
     parser.add_argument("--nazov", help="názov výstupného súboru bez prípony")
-    parser.add_argument("--bez-hlasu", action="store_true")
+    parser.add_argument("--s-hlasom", action="store_true", help="výslovnosť hlasom Windowsu")
     parser.add_argument("--zoznam", action="store_true", help="vypíše témy a skončí")
     parser.add_argument("--ffmpeg")
     parser.add_argument("--pylib")
@@ -168,9 +169,10 @@ def main():
         page.goto(PAGE.as_uri() + "?render")
         page.evaluate("document.fonts.ready")
         page.wait_for_load_state("networkidle")
+        data["voice"] = args.s_hlasom
         page.evaluate("data => window.setData(data)", data)
         duration = page.evaluate("window.DURATION")
-        voice = [] if args.bez_hlasu else speak_to_wavs(page.evaluate("window.VOICE"), tmp)
+        voice = speak_to_wavs(page.evaluate("window.VOICE"), tmp) if args.s_hlasom else []
         frames = round(duration * args.fps)
 
         # Zvuk: tichá stopa celej dĺžky + každá replika posunutá na svoj čas.

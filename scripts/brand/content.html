@@ -208,7 +208,7 @@
       $('h3').textContent = data.topic;
       $('cards').innerHTML = data.words.map((w, i) => `
         <div class="abs wcard tone-${i % 3}" id="card${i}">
-          <span class="speak" id="speak${i}"><svg><use href="#i-speak"/></svg></span>
+          <span class="speak" id="speak${i}"${data.voice ? '' : ' hidden'}><svg><use href="#i-speak"/></svg></span>
           <div class="word">${esc(w.word)}</div>
           <div class="tr" id="tr${i}">${esc(w.tr)}</div>
           ${w.sentence ? `<div class="sent" id="sent${i}">${markWord(w.sentence, w.word)}</div>` : ''}
@@ -277,7 +277,8 @@
       set($('tr' + i), `translateY(${(1 - tr) * 26}px)`, tr);
       const sent = $('sent' + i);
       if (sent) { const sx = outCubic(span(t, s + 1.35, s + 1.7)); set(sent, `translateY(${(1 - sx) * 26}px)`, sx); }
-      // Reproduktor pulzuje, keď zaznie slovo.
+      // Reproduktor pulzuje, keď zaznie slovo. Bez hlasu je skrytý: ikona bez
+      // zvuku by sľubovala niečo, čo video nemá.
       const v = span(t, s + .4, s + 1.1);
       $('speak' + i).style.transform = `scale(${1 + .16 * Math.sin(v * Math.PI)})`;
     });
