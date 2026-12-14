@@ -50,7 +50,7 @@ l'acompte | záloha | Il faut verser un acompte de cent euros.
 prolonger | predĺžiť (pobyt) | Nous voudrions prolonger notre séjour.
 la réclamation | sťažnosť | J'ai une réclamation à faire.
 la climatisation | klimatizácia | La climatisation est trop bruyante.
-la consigne | úschovňa batožiny | Puis-je laisser ma valise à la consigne ?
+la bagagerie | úschovňa batožiny | Puis-je laisser ma valise à la bagagerie ?
 """,
     "v-restauracii": """
 l'entrée | predjedlo | Comme entrée, je prends une salade.
@@ -182,7 +182,7 @@ la clé | kľúč | Je ne trouve pas ma clé.
 """,
     "pocasie": """
 la météo | predpoveď počasia | La météo est bonne pour demain.
-nuageux | zamračené | Aujourd'hui, le ciel est nuageux.
+nuageux | oblačno | Aujourd'hui, le ciel est nuageux.
 ensoleillé | slnečno | Samedi, le temps sera ensoleillé.
 la pluie | dážď | La pluie va bientôt s'arrêter.
 l'averse | prehánka | Il y aura une averse dans l'après-midi.
