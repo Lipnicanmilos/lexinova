@@ -66,3 +66,9 @@ def test_page_does_not_promise_freedom_from_consents(client):
     """Aj prezývka môže byť osobný údaj, to stránka nesmie školám sľubovať."""
     assert "súhlasy" not in client.get("/pre-ucitelov").text
     assert "consent" not in client.get("/en/pre-ucitelov").text
+
+
+def test_webp_has_image_mime_type(client):
+    """Produkčný Linux .webp nepozná a posielal obrázky ako text/plain."""
+    response = client.get("/static/img/trieda-sk.webp")
+    assert response.headers["content-type"] == "image/webp"
