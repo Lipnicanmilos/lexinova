@@ -1,13 +1,14 @@
 """Hotové balíčky slovíčok, ktoré si človek zapne jedným klikom.
 
 Anglické balíčky sú tie isté témy ako verejné stránky `/slovicka/…`
-(services/seo_topics.py), aby sa slová neudržiavali dvakrát.
+(services/seo_topics.py), aby sa slová neudržiavali dvakrát. Nemecké majú
+vlastné slová v services/pack_words_de.py.
 
 Balíček je spoločná sada, rovnako ako sada triedy: slová patria účtu appky,
 pokrok každého človeka je vo `word_progress`. Nepočíta sa do limitu sád.
 
-Ďalší jazyk = ďalšia skupina s iným `language` a vlastným zoznamom slov; kľúč
-balíčka sa začína jazykom, aby sa „v hoteli" po anglicky a po nemecky nemiešali.
+Témy sú v každom jazyku rovnaké, líšia sa slová. Kľúč balíčka sa začína
+jazykom, aby sa „v hoteli" po anglicky a po nemecky nemiešali.
 """
 from dataclasses import dataclass
 from typing import Optional
@@ -20,6 +21,7 @@ from app.models.category import Category
 from app.models.pack import Pack, UserPack
 from app.models.user import User
 from app.models.word import Word, clean_example
+from app.services.pack_words_de import WORDS as GERMAN_WORDS
 from app.services.seo_topics import get_topic
 
 OWNER_NAME = "LexiNova balíčky"
@@ -34,51 +36,67 @@ class PackDef:
     language_from: str = "en"
     language_to: str = "sk"
     topic: Optional[str] = None  # slug verejnej stránky s tými istými slovami
+    set_name: Optional[str] = None  # názov sady, ak sa má líšiť od názvu v zozname
 
 
-def _topic_pack(slug: str, name: str, icon: str) -> PackDef:
+# (id, po slovensky, po anglicky, [(téma, názov, ikona)]) — rovnaké v každom jazyku
+_TOPIC_GROUPS = [
+    ("travel", "Cestovanie", "Travel", [
+        ("cestovanie-a-letisko", "Letisko a cestovanie", "fa-solid fa-plane-departure"),
+        ("v-hoteli", "V hoteli", "fa-solid fa-bed"),
+        ("v-restauracii", "V reštaurácii", "fa-solid fa-utensils"),
+        ("v-meste-a-doprava", "Mesto a doprava", "fa-solid fa-train-subway"),
+        ("nakupovanie", "Nakupovanie", "fa-solid fa-bag-shopping"),
+    ]),
+    ("daily", "Každý deň", "Everyday life", [
+        ("jedlo-a-potraviny", "Jedlo a potraviny", "fa-solid fa-carrot"),
+        ("rodina", "Rodina", "fa-solid fa-people-roof"),
+        ("byvanie-a-domacnost", "Bývanie", "fa-solid fa-house-chimney"),
+        ("pocasie", "Počasie", "fa-solid fa-cloud-sun"),
+        ("telo", "Ľudské telo", "fa-solid fa-person"),
+        ("u-lekara", "U lekára", "fa-solid fa-stethoscope"),
+        ("oblecenie-a-moda", "Oblečenie", "fa-solid fa-shirt"),
+        ("cas-a-datumy", "Čas a dátumy", "fa-solid fa-calendar-days"),
+        ("cislovky", "Číslovky", "fa-solid fa-hashtag"),
+        ("farby-a-tvary", "Farby a tvary", "fa-solid fa-shapes"),
+    ]),
+    ("work", "Práca", "Work", [
+        ("pracovny-pohovor", "Pracovný pohovor", "fa-solid fa-handshake"),
+        ("praca-a-kancelaria", "Kancelária", "fa-solid fa-briefcase"),
+        ("telefonovanie-a-emaily", "Telefón a e-maily", "fa-solid fa-envelope"),
+        ("peniaze-a-banka", "Peniaze a banka", "fa-solid fa-coins"),
+        ("pocitac-a-internet", "Počítač a internet", "fa-solid fa-laptop"),
+    ]),
+    ("school", "Škola a záľuby", "School and hobbies", [
+        ("skola", "Škola", "fa-solid fa-school"),
+        ("zvierata", "Zvieratá", "fa-solid fa-paw"),
+        ("priroda-a-zivotne-prostredie", "Príroda", "fa-solid fa-leaf"),
+        ("sport-a-fitness", "Šport", "fa-solid fa-dumbbell"),
+        ("volny-cas-a-konicky", "Voľný čas", "fa-solid fa-guitar"),
+        ("emocie-a-pocity", "Emócie", "fa-solid fa-face-smile-beam"),
+    ]),
+]
+
+
+def _english_pack(slug: str, name: str, icon: str) -> PackDef:
     words = tuple((w["en"], w["sk"], w["example"]) for w in get_topic(slug)["words"])
     return PackDef(key=f"en-{slug}", name=name, icon=icon, words=words, topic=slug)
 
 
-# (id, po slovensky, po anglicky, balíčky)
+def _german_pack(slug: str, name: str, icon: str) -> PackDef:
+    return PackDef(
+        key=f"de-{slug}", name=name, icon=icon, words=GERMAN_WORDS[slug],
+        language_from="de", set_name=f"{name} – nemčina",
+    )
+
+
+# (jazyk, id, po slovensky, po anglicky, balíčky)
 GROUPS = [
-    ("travel", "Cestovanie", "Travel", [
-        _topic_pack("cestovanie-a-letisko", "Letisko a cestovanie", "fa-solid fa-plane-departure"),
-        _topic_pack("v-hoteli", "V hoteli", "fa-solid fa-bed"),
-        _topic_pack("v-restauracii", "V reštaurácii", "fa-solid fa-utensils"),
-        _topic_pack("v-meste-a-doprava", "Mesto a doprava", "fa-solid fa-train-subway"),
-        _topic_pack("nakupovanie", "Nakupovanie", "fa-solid fa-bag-shopping"),
-    ]),
-    ("daily", "Každý deň", "Everyday life", [
-        _topic_pack("jedlo-a-potraviny", "Jedlo a potraviny", "fa-solid fa-carrot"),
-        _topic_pack("rodina", "Rodina", "fa-solid fa-people-roof"),
-        _topic_pack("byvanie-a-domacnost", "Bývanie", "fa-solid fa-house-chimney"),
-        _topic_pack("pocasie", "Počasie", "fa-solid fa-cloud-sun"),
-        _topic_pack("telo", "Ľudské telo", "fa-solid fa-person"),
-        _topic_pack("u-lekara", "U lekára", "fa-solid fa-stethoscope"),
-        _topic_pack("oblecenie-a-moda", "Oblečenie", "fa-solid fa-shirt"),
-        _topic_pack("cas-a-datumy", "Čas a dátumy", "fa-solid fa-calendar-days"),
-        _topic_pack("cislovky", "Číslovky", "fa-solid fa-hashtag"),
-        _topic_pack("farby-a-tvary", "Farby a tvary", "fa-solid fa-shapes"),
-    ]),
-    ("work", "Práca", "Work", [
-        _topic_pack("pracovny-pohovor", "Pracovný pohovor", "fa-solid fa-handshake"),
-        _topic_pack("praca-a-kancelaria", "Kancelária", "fa-solid fa-briefcase"),
-        _topic_pack("telefonovanie-a-emaily", "Telefón a e-maily", "fa-solid fa-envelope"),
-        _topic_pack("peniaze-a-banka", "Peniaze a banka", "fa-solid fa-coins"),
-        _topic_pack("pocitac-a-internet", "Počítač a internet", "fa-solid fa-laptop"),
-    ]),
-    ("school", "Škola a záľuby", "School and hobbies", [
-        _topic_pack("skola", "Škola", "fa-solid fa-school"),
-        _topic_pack("zvierata", "Zvieratá", "fa-solid fa-paw"),
-        _topic_pack("priroda-a-zivotne-prostredie", "Príroda", "fa-solid fa-leaf"),
-        _topic_pack("sport-a-fitness", "Šport", "fa-solid fa-dumbbell"),
-        _topic_pack("volny-cas-a-konicky", "Voľný čas", "fa-solid fa-guitar"),
-        _topic_pack("emocie-a-pocity", "Emócie", "fa-solid fa-face-smile-beam"),
-    ]),
+    (language, group_id, name_sk, name_en, [make(*topic) for topic in topics])
+    for language, make in (("en", _english_pack), ("de", _german_pack))
+    for group_id, name_sk, name_en, topics in _TOPIC_GROUPS
 ]
-PACKS = {pack.key: pack for _, _, _, packs in GROUPS for pack in packs}
+PACKS = {pack.key: pack for *_, packs in GROUPS for pack in packs}
 
 
 def list_packs(db: Session, user_id: int) -> list[dict]:
@@ -92,6 +110,7 @@ def list_packs(db: Session, user_id: int) -> list[dict]:
     return [
         {
             "id": group_id,
+            "language": language,
             "name_sk": name_sk,
             "name_en": name_en,
             "packs": [
@@ -108,7 +127,7 @@ def list_packs(db: Session, user_id: int) -> list[dict]:
                 for pack in packs
             ],
         }
-        for group_id, name_sk, name_en, packs in GROUPS
+        for language, group_id, name_sk, name_en, packs in GROUPS
     ]
 
 
@@ -142,7 +161,7 @@ def _category_id(db: Session, pack: PackDef) -> int:
     if row:
         return row[0]
     owner_id = _owner_id(db, pack.language_from)
-    category = Category(name=pack.name, user_id=owner_id)
+    category = Category(name=pack.set_name or pack.name, user_id=owner_id)
     db.add(category)
     db.flush()
     db.add(Pack(key=pack.key, category_id=category.id))

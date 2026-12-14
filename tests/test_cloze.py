@@ -90,6 +90,10 @@ def _clean(db_factory):
     ("We travel a lot.", "to travel", ("We ", "travel", " a lot.")),           # heslo s časticou
     ("Go now, please.", "go (went, gone)", ("", "Go", " now, please.")),       # zátvorka sa zahodí
     ("Mám rád čerstvý chlieb.", "čerstvý", ("Mám rád ", "čerstvý", " chlieb.")),
+    ("Die Uhr ist neu.", "die Uhr", ("", "Die Uhr", " ist neu.")),
+    ("Auf die Frage nach der Uhr lacht er.", "die Uhr", ("Auf die Frage nach der ", "Uhr", " lacht er.")),  # nie samotný člen
+    ("Ich muss mich umziehen.", "sich umziehen", ("Ich muss mich ", "umziehen", ".")),
+    ("Many plants die in winter.", "to die", ("Many plants ", "die", " in winter.")),
 ])
 def test_split_finds_the_word(sentence, headword, expected):
     assert split_sentence(sentence, headword) == expected
@@ -132,7 +136,7 @@ PHRASES = [
 
 
 @pytest.mark.parametrize("headword, expected", [
-    ("gate", False), ("to travel", False), ("der Hund", False),
+    ("gate", False), ("to travel", False), ("der Hund", False), ("die einfache Fahrt", False),
     ("look forward to", True), ("How long have you lived here?", True),
     ("I've just made it", True),          # apostrof slovo nedelí
 ])

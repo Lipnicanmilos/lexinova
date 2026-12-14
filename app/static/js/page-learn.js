@@ -103,6 +103,7 @@ function showItem() {
 /* ── KARTIČKA ── */
 function showCard(item) {
     $('cardWord').textContent = item.original_word;
+    $('cardWord').classList.toggle('long', longestWordLength(item.original_word) >= 14);
     $('cardTranslation').textContent = item.translation;
     $('cardExample').textContent = item.example_sentence || '';
     $('cardExampleTr').textContent = item.example_translation || '';

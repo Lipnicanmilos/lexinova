@@ -1,4 +1,6 @@
 """Hotové balíčky: spoločné slová, vlastný pokrok, zapnúť a vypnúť jedným klikom."""
+import re
+
 import pytest
 
 from app.models.category import Category
@@ -6,6 +8,7 @@ from app.models.pack import Pack, UserPack
 from app.models.user import User
 from app.models.word import Word
 from app.models.word_progress import WordProgress
+from app.services.cloze import ClozePools, build_task
 from app.services.packs import PACKS
 from app.services.seo_topics import TOPICS
 
@@ -34,11 +37,37 @@ def _packs(client):
     return {p["key"]: p for g in client.get("/api/v1/packs").json()["groups"] for p in g["packs"]}
 
 
-def test_every_public_topic_is_a_pack():
-    assert {p.topic for p in PACKS.values()} == {t["slug"] for t in TOPICS}
+def test_every_topic_is_a_pack_in_every_language():
+    slugs = {t["slug"] for t in TOPICS}
+    assert {p.topic for p in PACKS.values() if p.language_from == "en"} == slugs
+    assert {key for key in PACKS} == {f"{lang}-{slug}" for lang in ("en", "de") for slug in slugs}
     for pack in PACKS.values():
         assert pack.key.startswith(pack.language_from + "-")
         assert all(len(w) <= 100 and len(t) <= 100 for w, t, _ in pack.words)
+
+
+@pytest.mark.parametrize("key", [k for k in PACKS if k.startswith("de-")])
+def test_german_words_work_in_exercises(key):
+    words = PACKS[key].words
+    pools = ClozePools.from_headwords([w for w, _, _ in words])
+    assert len({w for w, _, _ in words}) == len({t for _, t, _ in words}) == len(words)
+    for word, translation, sentence in words:
+        assert sentence[-1] in ".?!" or word == "Mit freundlichen Grüßen"
+        bare = re.sub(r"^(der|die|das|sich) ", "", word).rstrip(".?")
+        assert re.search(rf"(?<!\w){re.escape(bare)}(?!\w)", sentence, re.IGNORECASE), word
+        task = build_task(word, translation, sentence, None, pools)
+        assert task and task.hidden.lower() not in ("der", "die", "das", "sich"), word
+
+
+def test_languages_do_not_mix(client):
+    _login(client, "pack-langs@example.com")
+    english, german = _on(client), _on(client, "de-v-hoteli")
+    assert english != german
+    cards = client.get("/api/dashboard").json()["categories"]
+    assert {c["name"] for c in cards} == {"V hoteli", "V hoteli – nemčina"}
+    assert {g["language"] for g in client.get("/api/v1/packs").json()["groups"]} == {"en", "de"}
+    words = client.get("/api/v1/learn/feed").json()
+    assert {w["language_from"] for w in words} == {"en", "de"}
 
 
 def test_packs_need_login(client):

@@ -62,7 +62,9 @@ function buildCard(item, i) {
     face.type = 'button';
 
     const length = item.original_word.length;
-    const word = el('div', `feed-word${length > LONGER_WORD ? ' longer' : length > LONG_WORD ? ' long' : ''}`, item.original_word);
+    const longest = longestWordLength(item.original_word);
+    const size = length > LONGER_WORD || longest > 16 ? ' longer' : length > LONG_WORD || longest > 10 ? ' long' : '';
+    const word = el('div', `feed-word${size}`, item.original_word);
     word.lang = item.language_from || 'en';
     face.append(word);
     if (item.example_sentence) face.append(el('div', 'feed-sentence', item.example_sentence));

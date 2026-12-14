@@ -1,6 +1,11 @@
 /* Záložka Balíčky na obrazovke Sady: hotové témy s prepínačom.
    Vypnutie slová len skryje, pokrok ostáva na serveri (services/packs.py). */
 let packGroups = null;
+let packLanguage = null;
+const PACK_LANGUAGES = {
+    en: { sk: 'Angličtina', en: 'English' },
+    de: { sk: 'Nemčina', en: 'German' },
+};
 
 function packsLabel(n) {
     if (currentLang !== 'sk') return n === 1 ? 'pack' : 'packs';
@@ -32,6 +37,7 @@ async function loadPacks() {
         const res = await fetch('/api/v1/packs');
         if (!res.ok) throw new Error('HTTP ' + res.status);
         packGroups = (await res.json()).groups;
+        packLanguage = startPackLanguage();
         renderPacks();
     } catch (e) {
         console.warn('[WK] Balíčky sa nenačítali:', e);
@@ -42,9 +48,31 @@ async function loadPacks() {
     }
 }
 
+/* Naposledy zvolený jazyk, inak ten, v ktorom už je niečo zapnuté. */
+function startPackLanguage() {
+    let saved = null;
+    try { saved = localStorage.getItem('packLanguage'); } catch (e) {}
+    if (packGroups.some(g => g.language === saved)) return saved;
+    return (packGroups.find(g => g.packs.some(p => p.enabled)) || packGroups[0]).language;
+}
+
+function setPackLanguage(language) {
+    packLanguage = language;
+    try { localStorage.setItem('packLanguage', language); } catch (e) {}
+    renderPacks();
+    document.querySelector('#packLanguages [aria-pressed="true"]')?.focus({ preventScroll: true });
+}
+
+function renderPackLanguages() {
+    document.getElementById('packLanguages').innerHTML = [...new Set(packGroups.map(g => g.language))].map(code =>
+        `<button type="button" aria-pressed="${code === packLanguage}" onclick="setPackLanguage('${code}')">${PACK_LANGUAGES[code]?.[currentLang] || code}</button>`
+    ).join('');
+}
+
 function renderPacks() {
     const sk = currentLang === 'sk';
-    document.getElementById('packList').innerHTML = packGroups.map(g => `
+    renderPackLanguages();
+    document.getElementById('packList').innerHTML = packGroups.filter(g => g.language === packLanguage).map(g => `
         <h2 class="pack-group">${escapeHtml(sk ? g.name_sk : g.name_en)}</h2>
         <ul class="pack-list">${g.packs.map(p => {
             const name = escapeHtml(p.name);

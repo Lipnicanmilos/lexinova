@@ -36,6 +36,12 @@ _PHRASE_GAP_MIN_LENGTH = 4
 _WORD_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")
 
 
+# Nemecký člen a „sich" k heslu patria, ale samy sa nevynechávajú: vo vete by
+# medzera padla na „die" namiesto podstatného mena. Len pred ďalším slovom,
+# anglické „to die" ostáva celé.
+_LEADING_PARTICLE_RE = re.compile(r"^(?:der|die|das|sich)\s+(?=\S)", re.IGNORECASE)
+
+
 @dataclass
 class ClozeTask:
     before: str
@@ -52,7 +58,8 @@ def phrase_words(text: str) -> list:
 
 
 def is_phrase(headword: str) -> bool:
-    return len(phrase_words(headword)) >= PHRASE_MIN_WORDS
+    bare = _LEADING_PARTICLE_RE.sub("", (headword or "").strip())
+    return len(phrase_words(bare)) >= PHRASE_MIN_WORDS
 
 
 def _gap_matches(phrase: str) -> list:
@@ -83,8 +90,7 @@ class ClozePools:
     def from_headwords(cls, headwords: list[str]) -> "ClozePools":
         plain, gaps = [], []
         for headword in headwords:
-            words = phrase_words(headword)
-            if len(words) >= PHRASE_MIN_WORDS:
+            if is_phrase(headword):
                 # Len slová, ktoré by sa dali aj vynechať — možnosti sú potom
                 # rovnakého druhu ako správna odpoveď.
                 gaps.extend(m.group(0) for m in _gap_matches(headword))
@@ -104,11 +110,13 @@ def _candidates(headword: str) -> list[str]:
     cleaned = " ".join(cleaned.split()).strip(" .,;:!?")
     if not cleaned:
         return []
+    bare = _LEADING_PARTICLE_RE.sub("", cleaned)
     tokens = sorted(
-        {t for t in re.findall(r"\w+", cleaned) if len(t) >= 3},
+        {t for t in re.findall(r"\w+", bare) if len(t) >= 3},
         key=lambda t: (-len(t), t),
     )
-    return [cleaned] + [t for t in tokens if t != cleaned]
+    whole = [cleaned] if bare == cleaned else [cleaned, bare]
+    return whole + [t for t in tokens if t not in whole]
 
 
 def split_sentence(

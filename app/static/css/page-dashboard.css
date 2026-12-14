@@ -119,6 +119,12 @@
             border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-sm); font-weight: 700;
         }
         .pack-summary[hidden] { display: none; }
+        .pack-languages { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+        .pack-languages button {
+            min-height: 44px; padding: 0 1.1rem; border: 1px solid var(--border-strong); border-radius: 999px;
+            background: var(--surface); color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
+        }
+        .pack-languages button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
         .pack-group { font-size: 1.1rem; margin: 1.4rem 0 .6rem; }
         .pack-list { list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow-sm); }
         .pack-row { display: flex; align-items: center; gap: .8rem; padding: .7rem .9rem; }

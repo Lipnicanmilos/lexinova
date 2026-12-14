@@ -22,6 +22,12 @@ function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+/* Dĺžka najdlhšieho slova v texte. Veľké písmo by dlhé nemecké slová
+   („Vorstellungsgespräch") na telefóne zlomilo uprostred. */
+function longestWordLength(text) {
+    return Math.max(...String(text).split(/[\s-]+/).map(w => w.length));
+}
+
 /* Slovenčina má tri tvary: 1 slovo, 2–4 slová, 5+ slov. */
 function wordsLabel(n) {
     if (currentLang !== 'sk') return n === 1 ? 'word' : 'words';
