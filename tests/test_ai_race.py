@@ -5,7 +5,7 @@ import time
 import pytest
 
 from app.services.ai_category_service import GeminiRateLimited
-from app.services.ai_race import first_answer, has_words, head_start_for
+from app.services.ai_race import first_answer, has_words, head_start_for, translated_well
 
 
 def _run(answers, head_start=0.05, **kwargs):
@@ -68,6 +68,59 @@ def test_everything_failed():
     answer, rate_limited, _, _ = _run({"gemini": (0, RuntimeError("x")), "groq": (0, None)})
     assert answer is None and not rate_limited
     assert _run({})[0] is None
+
+
+def _words(*translations):
+    return {"category_name": "Lyže", "words": [{"original_word": "x", "translation": t} for t in translations]}
+
+
+CZECH, SLOVAK = _words("lyže", "lyžiarska hůl"), _words("lyže", "lyžiarska palica")
+SK = {"usable": has_words, "good": translated_well("sk")}
+
+
+def test_czech_answer_waits_for_a_better_one():
+    answer, _, log, _ = _run({"gemini": (0.3, SLOVAK), "groq": (0, CZECH)}, **SK)
+    assert answer == SLOVAK and log["started"] == ["gemini", "groq"]
+
+
+def test_czech_answer_asks_the_next_ai_at_once():
+    answer, _, _, took = _run({"gemini": (0, CZECH), "groq": (0, SLOVAK)}, head_start=5, **SK)
+    assert answer == SLOVAK and took < 1
+
+
+def test_czech_answer_is_better_than_none(monkeypatch):
+    monkeypatch.setattr("app.services.ai_race.BETTER_ANSWER_S", 0.1)
+    answer, _, log, took = _run({"gemini": (5, SLOVAK), "groq": (0, CZECH)}, **SK)
+    assert answer == CZECH and log["cancelled"] == ["gemini"] and took < 1
+    assert _run({"gemini": (0, RuntimeError("x")), "groq": (0, CZECH)}, **SK)[0] == CZECH
+
+
+def test_second_ai_gets_half_the_head_start():
+    _, _, _, took = _run(
+        {"gemini": (0, GeminiRateLimited("kvóta")), "gemini-lite": (5, "l"), "groq": (0, "q")}, head_start=0.4,
+    )
+    assert 0.15 < took < 0.38
+
+
+def test_czech_is_recognised_only_where_it_matters():
+    sk = translated_well("sk")
+    assert sk(SLOVAK) and not sk(CZECH) and not sk(_words("Řeka"))
+    assert translated_well("cs")(CZECH)
+    assert sk({"words": [{"original_word": "řeka", "translation": "rieka"}]})  # učí sa česky
+    assert not sk({7: {"example_sentence": "It is big.", "example_translation": "Je to větší."}})
+    assert sk({7: {"example_sentence": "It is big.", "example_translation": "Je to veľké."}})
+
+
+def test_prompts_ask_for_slovak_not_czech():
+    from app.services import ai_category_service as acs
+
+    for prompt in (
+        acs._build_prompt("lyže", "en", "sk", 10), acs._build_translate_prompt(["ski pole"], "en", "sk"),
+        acs._build_examples_prompt([{"id": 1, "original_word": "a", "translation": "b"}], "en", "sk"),
+        acs._build_image_prompt("en", "sk", 10), acs._build_video_prompt("t", "en", "sk", 10),
+    ):
+        assert "NOT Czech" in prompt
+    assert "Czech" not in acs._build_prompt("lyže", "en", "cs", 10)
 
 
 def test_smaller_gemini_comes_before_groq(monkeypatch):

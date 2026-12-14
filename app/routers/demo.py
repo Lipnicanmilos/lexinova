@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.database.connection import get_db
 from app.schemas.word import LearnItem
 from app.services import demo_service
-from app.services.ai_race import first_answer, has_words
+from app.services.ai_race import first_answer, has_words, translated_well
 from app.services.ai_category_service import (
     GEMINI_LITE,
     generate_category_and_words_gemini,
@@ -134,6 +134,6 @@ async def _generate(topic: str, language_from: str, language_to: str):
 
     generated, _ = await first_answer(
         [name for name, (key_env, _) in providers.items() if os.getenv(key_env)],
-        ask, what="Demo", usable=has_words,
+        ask, what="Demo", usable=has_words, good=translated_well(language_to),
     )
     return generated

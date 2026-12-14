@@ -46,7 +46,7 @@ from app.services.ai_category_service import (
     translate_word_list,
     validate_ai_category_payload,
 )
-from app.services.ai_race import first_answer, has_words, head_start_for
+from app.services.ai_race import first_answer, has_words, head_start_for, translated_well
 from app.services.article import ArticleError, fetch_article_text
 from app.services.set_input import (
     ARTICLE, FILE_MAX_BYTES, LIST, WORD_MAX_LENGTH, MAX_TOPIC_LENGTH, MIN_TOPIC_COUNT, PAIRS, VIDEO,
@@ -675,6 +675,7 @@ async def _generate_words(ai_data: AICategoryCreateRequest, db: Session, user: U
     generated, rate_limited = await first_answer(
         chain, ask, what="AI category generation",
         head_start=head_start_for(ai_data.count), usable=has_words,
+        good=translated_well(ai_data.language_to),
     )
 
     if generated is None:
@@ -809,6 +810,7 @@ async def _generate_from_image(
 
     generated, rate_limited = await first_answer(
         chain, ask, what="AI image category generation", usable=has_words,
+        good=translated_well(language_to),
     )
 
     if generated is None:
@@ -889,6 +891,7 @@ async def _translate_list(
     generated, rate_limited = await first_answer(
         chain, ask, what="AI list translation",
         head_start=head_start_for(len(words)), usable=has_words,
+        good=translated_well(language_to),
     )
 
     if generated is None:
@@ -1188,7 +1191,7 @@ async def ai_fill_examples(category_id: int, request: Request, db: Session = Dep
 
     examples, rate_limited = await first_answer(
         chain, ask, what="AI examples generation",
-        head_start=head_start_for(len(batch)),
+        head_start=head_start_for(len(batch)), good=translated_well(language_to),
     )
 
     if not examples:

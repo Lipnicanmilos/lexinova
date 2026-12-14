@@ -6,6 +6,7 @@ náskok; keď ho nestihne, pridá sa ďalšia a platí odpoveď, ktorá príde s
 Náskok nie je nulový naschvál: Groq prekladá horšie a má malú bezplatnú kvótu.
 """
 import asyncio
+import re
 from typing import Any, Awaitable, Callable, Iterable, Tuple
 
 from app.services.ai_category_service import GeminiRateLimited
@@ -17,12 +18,32 @@ HEAD_START_S = 10.0
 CHAT_HEAD_START_S = 7.0
 
 
-# Ďalšie v poradí už tak dlho nečakajú, človek čaká od začiatku.
-NEXT_START_S = 5.0
+# Koľko sa čaká na lepšiu odpoveď, keď už jednu použiteľnú (so slabinou) máme.
+BETTER_ANSWER_S = 6.0
+
+# Písmená, ktoré slovenčina nemá. Groq si ju mýli s češtinou: na produkcii
+# 14. 12. 2026 opakovane preložil „ski pole" ako „lyžiarska hůl".
+_CZECH_ONLY = re.compile("[ěřů]", re.IGNORECASE)
 
 
 def has_words(answer: Any) -> bool:
     return isinstance(answer, dict) and bool(answer.get("words"))
+
+
+def translated_well(language_to: str) -> Callable[[Any], bool]:
+    """Kontrola pre `good`: slovenský preklad bez českých písmen. Pozerá len
+    preklady, slovo v cudzom jazyku smie byť české."""
+    def check(answer: Any) -> bool:
+        if language_to != "sk" or not isinstance(answer, dict):
+            return True
+        # Sada má zoznam `words`, príkladové vety sú slovník {id: veta}.
+        items = answer.get("words") or answer.values()
+        texts = [answer.get("category_name")] + [
+            item.get(key) for item in items if isinstance(item, dict)
+            for key in ("translation", "example_translation")
+        ]
+        return not any(_CZECH_ONLY.search(text) for text in texts if isinstance(text, str))
+    return check
 
 
 def head_start_for(count: int) -> float:
@@ -37,24 +58,30 @@ async def first_answer(
     what: str,
     head_start: float = HEAD_START_S,
     usable: Callable[[Any], bool] = bool,
+    good: Callable[[Any], bool] = lambda answer: True,
 ) -> Tuple[Any, bool]:
     """Vráti `(odpoveď, vyčerpaná_kvóta)`. Odpoveď je None, keď zlyhali všetky.
 
     Ďalšia AI sa spustí hneď po zlyhaní alebo prázdnej odpovedi predošlej, inak
-    po uplynutí náskoku. Pomalšie volania sa po prvej dobrej odpovedi zrušia.
+    po uplynutí náskoku. Druhá a ďalšie majú náskok polovičný, lebo človek čaká
+    od začiatku. Pomalšie volania sa po prvej dobrej odpovedi zrušia.
+
+    Odpoveď, ktorá je `usable`, ale nie `good`, ostane v zálohe: ostatné AI
+    dostanú ešte `BETTER_ANSWER_S` a keď nič lepšie nepríde, použije sa tá.
     """
     queue = list(providers)
     wait_s = head_start
     running: dict = {}
     rate_limited = False
+    spare = None
     try:
         while queue or running:
             if queue:
                 provider = queue.pop(0)
                 running[asyncio.ensure_future(ask(provider))] = provider
-            done, _ = await asyncio.wait(
-                running, timeout=wait_s if queue else None, return_when=asyncio.FIRST_COMPLETED,
-            )
+            timeout = wait_s if queue else (None if spare is None else BETTER_ANSWER_S)
+            wait_s = head_start / 2
+            done, _ = await asyncio.wait(running, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
             # V poradí spustenia: keď dobehnú naraz, prednosť má lepšia AI.
             for task in [t for t in running if t in done]:
                 provider = running.pop(task)
@@ -67,13 +94,19 @@ async def first_answer(
                 except Exception as exc:
                     logger.error("%s failed (provider=%s)", what, provider, exc_info=exc)
                     continue
-                if usable(answer):
+                if not usable(answer):
+                    logger.warning("%s: provider=%s returned nothing usable", what, provider)
+                    continue
+                if good(answer):
                     return answer, rate_limited
-                logger.warning("%s: provider=%s returned nothing usable", what, provider)
-            if not done and queue:
-                wait_s = min(wait_s, NEXT_START_S)
+                logger.warning("%s: provider=%s answered poorly, waiting for a better one", what, provider)
+                # Ostáva prvá, neskoršia rovnako slabá odpoveď ju neprepíše.
+                spare = answer if spare is None else spare
+            if not done and not queue:
+                break
+            if not done:
                 logger.warning("%s: %s is slow, asking %s too", what, ", ".join(running.values()), queue[0])
-        return None, rate_limited
+        return spare, rate_limited
     finally:
         for task in running:
             task.cancel()

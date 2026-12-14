@@ -55,6 +55,15 @@ EXAMPLES_INLINE_MAX_COUNT = 50
 EXAMPLES_BATCH_SIZE = 40
 
 
+def _language_rule(language_to: str) -> str:
+    """Menšie modely si slovenčinu pletú s češtinou."""
+    if language_to != "sk":
+        return ""
+    return """- sk means Slovak (slovenčina), NOT Czech. Use Slovak words and spelling: "lyžiarska palica",
+  never "lyžiarska hůl". The letters ě, ř and ů do not exist in Slovak.
+"""
+
+
 def _build_prompt(prompt: str, language_from: str, language_to: str, count: int) -> str:
     with_examples = count <= EXAMPLES_INLINE_MAX_COUNT
     example_rules = f"""- For every item add example_sentence: ONE short, natural sentence in {language_from}
@@ -87,7 +96,7 @@ Rules:
 - translations must be in {language_to}.
 - category_name and category_description must be written in {language_to} — that is the
   learner's own language. A Slovak learner must not get "Airport Verbs" as a category name.
-{example_rules}- Return ONLY valid JSON (no markdown, no backticks, no extra keys, no explanations).
+{_language_rule(language_to)}{example_rules}- Return ONLY valid JSON (no markdown, no backticks, no extra keys, no explanations).
 - Output MINIFIED JSON on a single line (no pretty-printing, no extra whitespace).
 
 JSON schema to follow:
@@ -121,7 +130,7 @@ Rules:
 - Do not add, drop, merge or correct items. Keep each item's number i.
 - category_name and category_description must be written in {language_to}: a short name
   that fits the whole list.
-- Return ONLY valid MINIFIED JSON (no markdown, no backticks, no explanations).
+{_language_rule(language_to)}- Return ONLY valid MINIFIED JSON (no markdown, no backticks, no explanations).
 
 JSON schema to follow:
 {{
@@ -154,7 +163,7 @@ Rules:
   an everyday situation, A2-B1 level) that uses the word, preferably in the exact form given.
 - example_translation: that same sentence translated into {language_to}.
 - Return one object per item and copy its id unchanged.
-- Return ONLY valid JSON (no markdown, no backticks, no extra keys, no explanations).
+{_language_rule(language_to)}- Return ONLY valid JSON (no markdown, no backticks, no extra keys, no explanations).
 - Output MINIFIED JSON on a single line (no pretty-printing, no extra whitespace).
 
 JSON schema to follow:
@@ -195,7 +204,7 @@ Task:
 - Do NOT invent words that are not present in the image.
 
 Rules:
-- Return ONLY valid JSON (no markdown, no backticks, no extra keys, no explanations).
+{_language_rule(language_to)}- Return ONLY valid JSON (no markdown, no backticks, no extra keys, no explanations).
 - Output MINIFIED JSON on a single line (no pretty-printing, no extra whitespace).
 
 JSON schema to follow:
@@ -240,7 +249,7 @@ Task:
 - Do NOT invent words that are not present in the video.
 
 Rules:
-- Return ONLY valid JSON (no markdown, no backticks, no extra keys, no explanations).
+{_language_rule(language_to)}- Return ONLY valid JSON (no markdown, no backticks, no extra keys, no explanations).
 - Output MINIFIED JSON on a single line (no pretty-printing, no extra whitespace).
 
 JSON schema to follow:
@@ -381,9 +390,8 @@ def gemini_model() -> str:
     return configured
 
 
-# Menší Gemini na skok, keď hlavný mešká. Odpovedá za 2 až 4 s, má vlastnú
-# bezplatnú kvótu a slovensky prekladá lepšie než Groq (14. 12. 2026 dal Groq na
-# produkcii „ski pole = lyžiarska hůl").
+# Menší Gemini, keď hlavný mešká alebo mu došla bezplatná kvóta (každý model má
+# vlastnú). Na sadu z témy potreboval 14. 12. 2026 na produkcii okolo 11 s.
 GEMINI_LITE = "gemini-lite"
 GEMINI_LITE_MODEL = "gemini-3.5-flash-lite"
 
