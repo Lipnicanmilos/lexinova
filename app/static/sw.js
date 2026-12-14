@@ -16,6 +16,7 @@ const ASSETS_TO_CACHE = [
   '/static/css/page-profile.css',
   '/static/css/page-classes.css',
   '/static/js/app-core.js',
+  '/static/js/load-bar.js',
   '/static/js/page-dashboard.js',
   '/static/js/page-learn.js',
   '/static/js/leave-modal.js',

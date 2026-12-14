@@ -192,6 +192,7 @@ async function goDashboard(e) {
     // Počkaj na uloženie výsledkov, aby dashboard ukázal čerstvé čísla — ale
     // s viditeľnou odozvou a stropom 5 s: fetch má keepalive, takže sa uloženie
     // dokončí aj po odchode zo stránky, len dashboard môže chvíľu ukazovať staré čísla.
+    window.LoadBar?.start();
     document.getElementById('savingText').textContent = L[lang].saving;
     document.getElementById('savingOverlay').classList.add('show');
     try { await Promise.race([submitPromise, new Promise(r => setTimeout(r, 5000))]); } catch {}

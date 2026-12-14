@@ -299,6 +299,7 @@ async function leave(e) {
     if (e) e.preventDefault();
     if (isLeaveModalOpen()) return;
     if (isLearning() && !(await confirmLeave(T[currentLang === 'en' ? 'en' : 'sk']))) return;
+    window.LoadBar?.start();
     await Promise.race([submitResults(), new Promise(resolve => setTimeout(resolve, 3000))]);
     window.location.href = BACK_URL;
 }

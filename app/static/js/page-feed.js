@@ -119,7 +119,7 @@ function buildEnd() {
     learn.addEventListener('click', e => leave(e, LEARN_URL));
     const again = el('button', 'app-btn outline lg block', t('again'));
     again.type = 'button';
-    again.addEventListener('click', async () => { await submitBeforeLeaving(); location.reload(); });
+    again.addEventListener('click', async () => { window.LoadBar?.start(); await submitBeforeLeaving(); location.reload(); });
 
     panel.append(learn, again);
     card.append(panel);
@@ -293,6 +293,7 @@ function submitBeforeLeaving() {
 
 async function leave(e, url) {
     e.preventDefault();
+    window.LoadBar?.start();
     await submitBeforeLeaving();
     window.location.href = url;
 }

@@ -12,6 +12,8 @@
    stiahol druhy raz.
 
    Favicon je tu kvoli ?v= — prehliadac si ho inak drzi tyzdne aj po zmene. #}
+{# Nacitavacia ciara: tu preto, ze tento partial ma v <head> kazda stranka. #}
+<script defer src="/static/js/load-bar.js?v={{ app_version }}"></script>
 <link rel="icon" href="/favicon.ico?v={{ app_version }}">
 {%- if analytics_origin %}
 <link rel="preconnect" href="{{ analytics_origin }}" crossorigin>

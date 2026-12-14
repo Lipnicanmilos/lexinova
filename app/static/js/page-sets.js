@@ -94,7 +94,7 @@ document.addEventListener('click', closeCardMenus);
 
 function handleCategoryClick(e, id, locked) {
     if (e.target.closest('button, a, input')) return;
-    if (!locked) { window.location.href = `/category/${id}/words`; return; }
+    if (!locked) { window.LoadBar?.start(); window.location.href = `/category/${id}/words`; return; }
     // Zamknutá karta predtým na klik nereagovala vôbec — nebolo jasné,
     // či je to chyba alebo zámer.
     showMessage(currentLang === 'sk'
