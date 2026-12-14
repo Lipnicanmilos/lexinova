@@ -169,7 +169,7 @@ function applyLabels() {
    len počítaná zo zodpovedaných kartičiek, nie z celého balíka. */
 async function finishEarly() {
     if (!isTestInProgress()) return;
-    if (!(await confirmLeave())) return;
+    if (!(await confirmLeave(L[lang]))) return;
     showResults({ early: true });
 }
 
@@ -183,7 +183,7 @@ function isTestInProgress() {
 async function goDashboard(e) {
     if (e) e.preventDefault();
     if (isTestInProgress()) {
-        if (!(await confirmLeave())) return false;
+        if (!(await confirmLeave(L[lang]))) return false;
         // Predčasné ukončenie: ulož zmeny levelu pre doteraz zodpovedané karty.
         submitPromise = submitResults();
     }
@@ -196,42 +196,6 @@ async function goDashboard(e) {
     leaving = true;   // odchod je potvrdený → beforeunload nesmie pýtať znova
     window.location.href = BACK_URL;
     return false;
-}
-
-/* Vlastný potvrdzovací modal v štýle appky (namiesto natívneho confirm).
-   Vráti Promise<boolean> — true = ukončiť test, false = zostať. Text aj tlačidlá
-   sú v aktuálnom jazyku. */
-function confirmLeave() {
-    return new Promise(resolve => {
-        const lbl = L[lang];
-        const modal = document.getElementById('leaveModal');
-        const stayBtn = document.getElementById('leaveStayBtn');
-        const confirmBtn = document.getElementById('leaveConfirmBtn');
-
-        document.getElementById('leaveTitle').textContent = lbl.leaveTitle;
-        document.getElementById('leaveText').textContent  = lbl.leaveWarn;
-        stayBtn.textContent    = lbl.leaveStay;
-        confirmBtn.textContent = lbl.leaveConfirm;
-        modal.classList.add('show');
-
-        function cleanup(result) {
-            modal.classList.remove('show');
-            stayBtn.removeEventListener('click', onStay);
-            confirmBtn.removeEventListener('click', onLeave);
-            modal.removeEventListener('click', onBackdrop);
-            document.removeEventListener('keydown', onKey);
-            resolve(result);
-        }
-        const onStay = () => cleanup(false);
-        const onLeave = () => cleanup(true);
-        const onBackdrop = e => { if (e.target === modal) cleanup(false); };
-        const onKey = e => { if (e.key === 'Escape') cleanup(false); };
-
-        stayBtn.addEventListener('click', onStay);
-        confirmBtn.addEventListener('click', onLeave);
-        modal.addEventListener('click', onBackdrop);
-        document.addEventListener('keydown', onKey);
-    });
 }
 
 /* ── TEST DIRECTION ── */
@@ -696,7 +660,7 @@ window.addEventListener('pagehide', () => {
 document.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
     // Keď je otvorený potvrdzovací modal, klávesy neovládajú kartu za ním.
-    if (document.getElementById('leaveModal').classList.contains('show')) return;
+    if (isLeaveModalOpen()) return;
     // Dopĺňanie: číslo vyberie možnosť, Enter alebo šípka doprava ide ďalej.
     // Enter na zaostrenom tlačidle „Ďalej" nechávame prehliadaču, inak by
     // jedno stlačenie preskočilo dve vety.

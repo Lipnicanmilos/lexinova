@@ -61,3 +61,17 @@ def test_stranka_sady_obnovi_data_po_navrate_spat(client):
     script = _page_script(client, "category_words")
     assert "pageshow" in script
     assert "e.persisted" in script
+
+
+def test_ucenie_sa_pri_odchode_pyta_ako_karticky(client):
+    _login(client, "test-leave4@example.com")
+
+    for path in ("/ucenie", "/test"):
+        page = client.get(path).text
+        assert 'id="leaveModal"' in page, path
+        assert "/static/js/leave-modal.js" in page and "/static/css/leave-modal.css" in page, path
+
+    script = _page_script(client, "learn")
+    assert "confirmLeave(" in script
+    assert "popstate" in script and "armHistoryGuard" in script
+    assert "sendBeacon" in script

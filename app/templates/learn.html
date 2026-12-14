@@ -17,6 +17,7 @@
     <script src="/static/js/tilt.js?v={{ app_version }}" defer></script>
     <link rel="stylesheet" href="/static/css/app-shell.css?v={{ app_version }}">
     <link rel="stylesheet" href="/static/css/icons.css?v={{ app_version }}">
+    <link rel="stylesheet" href="/static/css/leave-modal.css?v={{ app_version }}">
     <link rel="stylesheet" href="/static/css/page-learn.css?v={{ app_version }}">
     {% include "partials/analytics.html" %}
 {% include "partials/app_version.html" %}
@@ -95,9 +96,12 @@
     </section>
 </main>
 
+{% include "partials/leave_modal.html" %}
+
 <script src="/static/js/offline-cache.js?v={{ app_version }}"></script>
 <script src="/static/js/speech.js?v={{ app_version }}"></script>
 <script src="/static/js/app-core.js?v={{ app_version }}"></script>
+<script src="/static/js/leave-modal.js?v={{ app_version }}"></script>
 <script src="/static/js/page-learn.js?v={{ app_version }}"></script>
 </body>
 </html>

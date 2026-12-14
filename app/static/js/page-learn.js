@@ -17,6 +17,8 @@ const T = {
         backSet: 'Späť na sadu', backToday: 'Späť na Dnes',
         emptyTitle: 'Na dnes hotovo', emptyText: 'Ďalšie slová prídu zajtra.',
         emptySetTitle: 'Zatiaľ tu nie je čo sa učiť', emptySetText: 'Pridaj do sady prvé slová.',
+        leaveTitle: 'Ukončiť učenie?', leaveWarn: 'Doterajšie odpovede sa uložia. Zvyšné slová prídu nabudúce.',
+        leaveStay: 'Zostať', leaveConfirm: 'Ukončiť',
         errorTitle: 'Slová sa nenačítali', errorText: 'Učenie potrebuje pripojenie. Skús to o chvíľu znova.',
     },
     en: {
@@ -28,6 +30,8 @@ const T = {
         backSet: 'Back to the set', backToday: 'Back to Today',
         emptyTitle: 'Done for today', emptyText: 'More words will come tomorrow.',
         emptySetTitle: 'Nothing to learn here yet', emptySetText: 'Add the first words to this set.',
+        leaveTitle: 'End the session?', leaveWarn: 'Your answers so far will be saved. The remaining words will come next time.',
+        leaveStay: 'Stay', leaveConfirm: 'End',
         errorTitle: 'The words did not load', errorText: 'Learning needs a connection. Please try again shortly.',
     },
 };
@@ -41,6 +45,7 @@ let rightCount = 0;
 let wrongItems = [];
 let answered = false;    // na aktuálnu otázku už padla odpoveď
 let revealed = false;    // kartička je otočená
+let guardArmed = false;  // v histórii je strážna položka kvôli tlačidlu späť
 
 const $ = id => document.getElementById(id);
 
@@ -70,6 +75,7 @@ async function loadSession() {
         showEmpty(CATEGORY ? t('emptySetTitle') : t('emptyTitle'), CATEGORY ? t('emptySetText') : t('emptyText'));
         return;
     }
+    armHistoryGuard();
     showItem();
 }
 
@@ -262,15 +268,36 @@ function finish() {
     submitResults();
 }
 
-/* Odchod krížikom: čo je zodpovedané, ostáva. Pýtať sa netreba — učenie sa dá
-   kedykoľvek prerušiť a zvyšok príde nabudúce. */
+/* Odchod krížikom alebo tlačidlom späť: uprostred učenia sa opýta rovnako ako
+   kartičky, čo je zodpovedané, ostáva. */
+function isLearning() { return items.length > 0 && idx < items.length; }
+
 async function leave(e) {
-    e.preventDefault();
+    if (e) e.preventDefault();
+    if (isLeaveModalOpen()) return;
+    if (isLearning() && !(await confirmLeave(T[currentLang === 'en' ? 'en' : 'sk']))) return;
     await Promise.race([submitResults(), new Promise(resolve => setTimeout(resolve, 3000))]);
     window.location.href = BACK_URL;
 }
 
-/* Zavretá karta, tlačidlo späť, prepnutie appky na telefóne: doteraz nezapísané
+/* Tlačidlo späť (aj na telefóne) vyberie z histórie strážnu položku namiesto
+   stránky. Rovnaký postup ako v page-flashcard_test.js. */
+function armHistoryGuard() {
+    if (guardArmed) return;
+    history.pushState({ lexiLearnGuard: true }, '');
+    guardArmed = true;
+}
+
+window.addEventListener('popstate', () => {
+    const wasArmed = guardArmed;
+    guardArmed = false;
+    if (isLearning()) {
+        armHistoryGuard();
+        leave(null);
+    } else if (wasArmed) history.back();
+});
+
+/* Zavretá karta, prepnutie appky na telefóne: doteraz nezapísané
    odpovede pošle beacon, ten prežije zánik stránky. */
 window.addEventListener('pagehide', () => {
     if (answers.length === pendingFrom) return;
@@ -297,7 +324,7 @@ $('questionPlay').addEventListener('click', () => speak(items[idx].original_word
 
 document.addEventListener('keydown', e => {
     const item = items[idx];
-    if (!item || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!item || isLeaveModalOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (item.exercise === 'card') {
         if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); revealCard(); }
         else if (e.key === '1') answerCard(false);

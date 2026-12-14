@@ -118,7 +118,8 @@ def test_profile_holds_what_left_the_header(client):
 
     assert 'data-lang="sk"' in page and 'data-lang="en"' in page
     assert 'onclick="toggleDarkMode()"' in page
-    assert 'onclick="requestNotificationPermission()"' in page
+    # Povolenie upozornení nič neposielalo, preto v nastaveniach nie je.
+    assert "requestNotificationPermission" not in page
     assert 'onclick="logout()"' in page
     assert 'href="/statistiky"' in page and 'href="/classes"' in page
 

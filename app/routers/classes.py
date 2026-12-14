@@ -620,7 +620,7 @@ async def join_class(
     )
     if existing:
         return JSONResponse(
-            {"message": "Už ste členom tejto triedy.", "class_id": school_class.id, "already_member": True}
+            {"message": "V tejto triede už si.", "class_id": school_class.id, "already_member": True}
         )
 
     nickname = _clean_nickname(data.nickname or current_user.name or "")
@@ -632,7 +632,7 @@ async def join_class(
     if collision:
         raise HTTPException(
             status_code=409,
-            detail="Túto prezývku už niekto v triede používa. Zvoľte inú.",
+            detail="Túto prezývku už niekto v triede používa. Zvoľ si inú.",
         )
 
     db.add(ClassMember(class_id=school_class.id, user_id=current_user.id, nickname=nickname))
@@ -653,7 +653,7 @@ async def join_class_new_student(
     if request.session.get("user"):
         raise HTTPException(
             status_code=400,
-            detail="Ste prihlásený — pridajte sa do triedy existujúcim účtom.",
+            detail="Účet už máš — pridaj sa do triedy s ním.",
         )
     school_class = _class_by_code(db, data.class_code)
     nickname = _clean_nickname(data.nickname)
@@ -666,7 +666,7 @@ async def join_class_new_student(
     if collision:
         raise HTTPException(
             status_code=409,
-            detail="Túto prezývku už niekto v triede používa. Zvoľte inú.",
+            detail="Túto prezývku už niekto v triede používa. Zvoľ si inú.",
         )
     error = password_strength_error(data.password)
     if error:
@@ -751,6 +751,6 @@ async def leave_class(
     )
     db.commit()
     if not deleted:
-        raise HTTPException(status_code=404, detail="Nie ste členom tejto triedy.")
+        raise HTTPException(status_code=404, detail="V tejto triede nie si.")
     # word_progress zámerne ostáva — pri návrate do triedy pokrok pokračuje.
-    return JSONResponse({"message": "Odišli ste z triedy."})
+    return JSONResponse({"message": "Trieda opustená."})

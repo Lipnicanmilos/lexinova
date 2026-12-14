@@ -64,11 +64,12 @@ def test_pages_with_icons_link_the_subset():
     """Šablóna s ikonou bez `icons.css` by ukázala prázdne miesta."""
     offenders = []
     for path in sorted(glob.glob('app/templates/**/*.html', recursive=True)):
-        # Rám je úryvok bez <head>: štýl musí linkovať stránka, ktorá ho vkladá.
-        if path.endswith('app_bar.html'):
+        # Úryvky sú bez <head>: štýl musí linkovať stránka, ktorá ich vkladá.
+        if path.endswith(('app_bar.html', 'leave_modal.html')):
             continue
         text = io.open(path, encoding='utf-8').read()
-        has_icons = re.search(r'class="fa-(solid|regular)', text) or 'partials/app_bar.html' in text
+        has_icons = re.search(r'class="fa-(solid|regular)', text) \
+            or 'partials/app_bar.html' in text or 'partials/leave_modal.html' in text
         if has_icons and 'css/icons.css' not in text:
             offenders.append(path)
     assert not offenders, 'ikony bez štýlu v: ' + ', '.join(offenders)

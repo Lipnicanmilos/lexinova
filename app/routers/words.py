@@ -68,7 +68,7 @@ def create_word(
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=(
-                    f"Máš maximum {WORD_LIMIT_FREE} slov v kategórii. "
+                    f"Máš maximum {WORD_LIMIT_FREE} slov v sade. "
                     "Aktivuj PLUS pre neobmedzené slová."
                 ),
             )
@@ -721,9 +721,9 @@ def import_words(
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=(
-                    "Súbor sa nedá prečítať ako Excel. Skontrolujte, že ide o "
+                    "Súbor sa nedá prečítať ako Excel. Skontroluj, či ide o "
                     "platný .xlsx/.xls súbor (1. riadok hlavička, 1. stĺpec slovo, "
-                    "2. stĺpec preklad) a skúste to znova."
+                    "2. stĺpec preklad) a skús to znova."
                 ),
             )
 
@@ -802,7 +802,7 @@ def import_words(
             message += f" ({updated_count} updated)"
         if limit_reached:
             message += (
-                f". Limit {WORD_LIMIT_FREE} slov v kategórii dosiahnutý — "
+                f". Limit {WORD_LIMIT_FREE} slov v sade dosiahnutý — "
                 "časť slov nebola pridaná. Aktivuj PLUS pre neobmedzené slová."
             )
 

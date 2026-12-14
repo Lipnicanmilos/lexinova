@@ -943,7 +943,7 @@ function getTranslatedMessage(key){
     'failed_to_delete_word':{en:'Failed to delete word',sk:'Nepodarilo sa zmazať slovíčko'},
     'error_deleting_word':{en:'Error deleting word',sk:'Chyba pri mazaní slovíčka'},
     'error_loading_word':{en:'Error loading word',sk:'Chyba pri načítaní slovíčka'},
-    'no_file_selected':{en:'Please select a file to import',sk:'Vyberte súbor na importovanie'},
+    'no_file_selected':{en:'Please select a file to import',sk:'Vyber súbor na import'},
     'file_too_large':{en:'File size exceeds 10MB limit',sk:'Veľkosť súboru presahuje limit 10MB'},
     'words_imported_successfully':{en:'{count} words imported successfully!',sk:'{count} slovíčok bolo úspešne importovaných!'},
     'failed_to_import_words':{en:'Failed to import words',sk:'Nepodarilo sa importovať slovíčka'},

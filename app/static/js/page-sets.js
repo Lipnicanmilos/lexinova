@@ -196,7 +196,7 @@ function handleCategoryClick(e, id, locked) {
            
             showMessage(currentLang==='sk'?'Sada vymazaná!':'Set deleted!');
         } catch {
-            showMessage(currentLang==='sk'?'Mazanie zlyhalo, skúste znova.':'Delete failed, please try again.','error');
+            showMessage(currentLang==='sk'?'Mazanie zlyhalo, skús to znova.':'Delete failed, please try again.','error');
         } finally {
             btn.disabled = false;
             cancelBtn.disabled = false;

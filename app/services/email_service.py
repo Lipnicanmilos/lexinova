@@ -19,7 +19,7 @@ def send_welcome_email(to_email: str, name: str):
         <p>Sme radi, že si sa zaregistroval/a. Teraz môžeš začať učiť sa nové slovíčka.</p>
         <p>Čo môžeš robiť:</p>
         <ul>
-            <li>Vytvárať kategórie slovíčok</li>
+            <li>Vytvárať sady slovíčok</li>
             <li>Testovať svoje znalosti</li>
             <li>Sledovať svoj pokrok</li>
         </ul>

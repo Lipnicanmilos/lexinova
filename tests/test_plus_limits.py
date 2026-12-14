@@ -194,8 +194,8 @@ def test_browser_unlocks_as_many_sets_as_the_server(client):
 def test_pricing_matches_the_limits(client):
     sk = client.get("/pricing").text
     en = client.get("/en/pricing").text
-    assert f"<strong>{CATEGORY_LIMIT_FREE} kategórií</strong>" in sk
+    assert f"<strong>{CATEGORY_LIMIT_FREE} sád</strong>" in sk
     # Odpoveď o zrušení PLUS je v texte aj v dátach pre Google.
-    assert sk.count(f"z {CATEGORY_LIMIT_FREE} najnovších kategórií") == 2
-    assert en.count(f"your {CATEGORY_LIMIT_FREE} newest categories") == 2
+    assert sk.count(f"z {CATEGORY_LIMIT_FREE} najnovších sád") == 2
+    assert en.count(f"your {CATEGORY_LIMIT_FREE} newest sets") == 2
     assert "Lexi s pamäťou" in sk and "Lexi with memory" in en

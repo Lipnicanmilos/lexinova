@@ -360,13 +360,13 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
 
             try:
                 message = MessageSchema(
-                    subject="Vitajte v LexiNova! 🎉",
+                    subject="Vitaj v LexiNova! 🎉",
                     recipients=[email],
                     body=f"""Ahoj {name},
 
-vitajte v LexiNova! Sme radi, že ste sa k nám pridali cez Google.
+vitaj v LexiNova! Sme radi, že si tu.
 
-Začnite učiť nové slovíčka ešte dnes:
+Začni sa učiť nové slovíčka ešte dnes:
 https://lexinova.fun/dashboard
 
 S pozdravom,

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lexinova-v70';
+const CACHE_NAME = 'lexinova-v71';
 const ASSETS_TO_CACHE = [
   '/manifest.json',
   '/favicon.ico',
@@ -8,6 +8,7 @@ const ASSETS_TO_CACHE = [
   '/static/css/app-shell.css',
   '/static/css/page-dashboard.css',
   '/static/css/page-learn.css',
+  '/static/css/leave-modal.css',
   '/static/css/page-feed.css',
   '/static/css/page-set-new.css',
   '/static/css/page-repeat.css',
@@ -17,6 +18,7 @@ const ASSETS_TO_CACHE = [
   '/static/js/app-core.js',
   '/static/js/page-dashboard.js',
   '/static/js/page-learn.js',
+  '/static/js/leave-modal.js',
   '/static/js/page-feed.js',
   '/static/js/page-sets.js',
   '/static/js/page-set-new.js',
@@ -198,16 +200,6 @@ Navštív ju najprv online, aby sa uložila do cache.</p>
 self.addEventListener('message', (event) => {
   if (!event.data) return;
   if (event.data.type === 'SKIP_WAITING') self.skipWaiting();
-  if (event.data.type === 'SHOW_NOTIFICATION') {
-    const { title, body, tag } = event.data;
-    event.waitUntil(
-      self.registration.showNotification(title || 'LexiNova', {
-        body: body || '',
-        tag: tag || 'lexinova',
-        icon: '/static/icons/icon-192x192.png?v=2',
-      })
-    );
-  }
 });
 
 console.log('[SW] Service Worker v21 loaded');

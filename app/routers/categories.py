@@ -571,7 +571,7 @@ async def import_shared_category(
             detail="Zdieľaná sada neexistuje alebo bolo zdieľanie zrušené.",
         )
     if source.user_id == user.id:
-        raise HTTPException(status_code=400, detail="Toto je vaša vlastná sada.")
+        raise HTTPException(status_code=400, detail="Toto je tvoja vlastná sada.")
 
     category_count = db.query(Category).filter(Category.user_id == user.id).count()
     limit = _get_category_limit(user)
@@ -590,7 +590,7 @@ async def import_shared_category(
         .first()
     ):
         if suffix > 50:
-            raise HTTPException(status_code=400, detail="Túto sadu už máte importovanú.")
+            raise HTTPException(status_code=400, detail="Túto sadu už máš pridanú.")
         name = f"{source.name} ({suffix})"
         suffix += 1
 

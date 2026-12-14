@@ -273,21 +273,6 @@ let currentLang = localStorage.getItem('preferredLang') || 'sk';
         } catch { showMessage('Connection error.', 'error'); }
     });
 
-    /* ── NOTIFIKÁCIE ── */
-    async function requestNotificationPermission() {
-        const sk = currentLang === 'sk';
-        if (!('Notification' in window)) { showMessage(sk ? 'Notifikácie nie sú podporované.' : 'Notifications are not supported.', 'error'); return; }
-        const p = await Notification.requestPermission();
-        if (p !== 'granted') { showMessage(sk ? 'Notifikácie neboli povolené.' : 'Notifications were not allowed.', 'error'); return; }
-        showMessage(sk ? 'Notifikácie povolené!' : 'Notifications allowed!', 'success');
-        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-            navigator.serviceWorker.controller.postMessage({
-                type: 'SHOW_NOTIFICATION', title: 'LexiNova',
-                body: sk ? 'Offline tréning je pripravený.' : 'Offline training is ready.', tag: 'lexinova-demo'
-            });
-        }
-    }
-
     /* ── LANG ── */
     function setupLanguages() {
         document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => {

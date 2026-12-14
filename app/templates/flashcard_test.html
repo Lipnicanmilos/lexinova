@@ -23,6 +23,7 @@
             document.documentElement.setAttribute('data-theme', 'dark');
     </script>
 
+    <link rel="stylesheet" href="/static/css/leave-modal.css?v={{ app_version }}">
     <link rel="stylesheet" href="/static/css/page-flashcard_test.css?v={{ app_version }}">
     {% include "partials/analytics.html" %}
 {% include "partials/app_version.html" %}
@@ -178,18 +179,7 @@
 
 </div>
 
-<!-- LEAVE CONFIRMATION MODAL -->
-<div class="modal-overlay" id="leaveModal">
-    <div class="modal-box">
-        <div class="modal-icon"><i class="fa-solid fa-flag-checkered"></i></div>
-        <div class="modal-title" id="leaveTitle"></div>
-        <p class="modal-text" id="leaveText"></p>
-        <div class="modal-actions">
-            <button class="modal-btn stay" id="leaveStayBtn"></button>
-            <button class="modal-btn leave" id="leaveConfirmBtn"></button>
-        </div>
-    </div>
-</div>
+{% include "partials/leave_modal.html" %}
 
 <!-- SAVING OVERLAY (odchod na dashboard počas ukladania výsledkov) -->
 <div class="modal-overlay" id="savingOverlay">
@@ -210,6 +200,7 @@ const PAGE_DATA = {
     level: "{{ level or '' }}"
 };
 </script>
+<script src="/static/js/leave-modal.js?v={{ app_version }}"></script>
 <script src="/static/js/page-flashcard_test.js?v={{ app_version }}"></script>
 </body>
 </html>
