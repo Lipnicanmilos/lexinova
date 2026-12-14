@@ -181,6 +181,7 @@ async function loadWords(){
     // ✅ Uložiť do localStorage ako záloha pre offline
     try { localStorage.setItem(cacheKey, JSON.stringify(allWordsData)); } catch(e) {}
     applyFilters();
+    loadClozeReady();
   }catch(e){
     // Sieťová chyba — offline fallback z localStorage
     const cached = localStorage.getItem(cacheKey);
@@ -302,21 +303,54 @@ function renderExamplesFill(progressLabel) {
   }
 }
 
-/* Dopĺňanie do viet má z čoho vzniknúť, keď má aspoň jedno slovo príkladovú
-   vetu alebo je heslo fráza (tri a viac slov — to isté pravidlo ako
-   PHRASE_MIN_WORDS v services/cloze.py). Presne to rozhoduje server; tu ide
-   len o to, aby odkaz neviedol na prázdnu obrazovku. Kým slová nie sú
-   načítané, odkaz ostáva — väčšina sád vety má a riadok tak nepreblikne. */
+/* Dopĺňanie do viet: koľko slov je naň pripravených. Z čoho sa úloha dá
+   spraviť, vie presne len server (services/cloze.py), preto sa pýtame jeho —
+   až keď si človek „Ďalšie spôsoby precvičovania" otvorí, a znova po každej
+   zmene slov, kým sú otvorené. Bez odpovede ostáva obyčajný odkaz. */
+let clozeReady = null;
+let clozeReadyRequest = 0;
+
+async function loadClozeReady() {
+  if (!document.getElementById('moreModes').open || !navigator.onLine) return;
+  const request = ++clozeReadyRequest;
+  try {
+    const res = await fetch(`/api/v1/words/cloze/ready?category_id=${currentCategoryId}`);
+    if (!res.ok || res.headers.get('X-Offline') === 'true') return;
+    const data = await res.json();
+    if (request !== clozeReadyRequest) return;   // medzitým odišla novšia otázka
+    clozeReady = data;
+    renderClozeTile();
+  } catch (e) {
+    console.warn('[WK] počet slov na dopĺňanie sa nenačítal:', e);
+  }
+}
+
 function renderClozeTile() {
-  const usable = allWordsData.filter(w =>
-    w.example_sentence || (String(w.original_word).match(/[\p{L}\p{N}]+/gu) || []).length >= 3);
-  const show = !allWordsData.length || usable.length > 0;
+  if (!clozeReady) return;
+  const { ready, total, missing, unknown_only } = clozeReady;
+  const sk = uiLang() === 'sk';
+
   const link = document.getElementById('clozeLink');
-  // Keď vetu majú len slová, ktoré už vie, výber „čo nevieš" by bol prázdny.
-  const unknownOnly = usable.some(w => w.knowledge_level !== 'know') ? '&level=dont_know' : '';
-  if (allWordsData.length) link.href = `/test?category=${currentCategoryId}&mode=cloze${unknownOnly}`;
-  link.style.display = show ? '' : 'none';
-  document.getElementById('clozeBlocked').style.display = show ? 'none' : '';
+  link.style.display = ready ? '' : 'none';
+  link.href = `/test?category=${currentCategoryId}&mode=cloze${unknown_only ? '&level=dont_know' : ''}`;
+  document.getElementById('clozeCount').textContent = sk
+    ? `Pripravených slov: ${ready} z ${total}${unknown_only ? ', ktoré nevieš' : ''}`
+    : `Words ready: ${ready} of ${total}${unknown_only ? ' you don’t know' : ''}`;
+
+  // Riadok pod odkazom: čo chýba, aby ich bolo viac. Pri sade triedy vety
+  // dopĺňa učiteľ, žiakovi sa ukáže, len keď úlohu nejde spraviť vôbec.
+  const fillBtn = document.getElementById('clozeFillBtn');
+  const canFill = !!fillBtn && missing > 0;
+  const blocked = document.getElementById('clozeBlocked');
+  blocked.style.display = !ready || canFill ? '' : 'none';
+  blocked.classList.toggle('below-link', ready > 0);
+  document.getElementById('clozeBlockedName').style.display = ready ? 'none' : '';
+  if (fillBtn) fillBtn.style.display = canFill ? '' : 'none';
+  document.getElementById('clozeBlockedNote').textContent = !missing
+    ? (sk ? 'Zo slov v tejto sade sa úloha spraviť nedá.' : 'These words cannot be turned into a task.')
+    : ready
+      ? (sk ? 'Niektorým slovám chýba príkladová veta.' : 'Some words have no example sentence.')
+      : (sk ? 'Slová zatiaľ nemajú príkladové vety.' : 'The words have no example sentences yet.');
 }
 
 /* Server spracuje jednu dávku na volanie, takže pri väčšej sade voláme
@@ -417,6 +451,12 @@ function toggleAddPanel() {
   panel.hidden = !panel.hidden;
   document.getElementById('addToggle').setAttribute('aria-expanded', String(!panel.hidden));
   if (!panel.hidden) panel.querySelector('input').focus();
+}
+
+/* „Ďalšie spôsoby precvičovania": počet pripravených slov sa zisťuje až pri
+   otvorení, aby načítanie stránky nestálo ďalší dotaz. */
+function setupMoreModes() {
+  document.getElementById('moreModes').addEventListener('toggle', loadClozeReady);
 }
 
 /* „Filter a úpravy": otvorenie zapne zaškrtávanie a podrobnosti na riadkoch,
@@ -716,6 +756,7 @@ async function changeKnowledgeLevel(wordId, newLevel) {
 
     if(res.ok){
       showMessage(getTranslatedMessage('knowledge_level_updated_successfully'),'success');
+      loadClozeReady();
       await loadCategory();
       return;
     }
@@ -987,6 +1028,7 @@ window.addEventListener('pageshow', (e) => {
 document.addEventListener('DOMContentLoaded', ()=>{
   loadDarkModePreference();
   setupListOptions();
+  setupMoreModes();
   loadCategories();
   loadCategory();
   loadWords();

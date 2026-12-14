@@ -56,7 +56,19 @@ body {
 a.mode-row:hover .mode-name { color: var(--primary-ink); }
 .mode-name { display: inline-flex; align-items: center; gap: .55rem; font-weight: 600; font-size: .92rem; }
 .mode-name i { color: var(--primary-ink); width: 1.1rem; text-align: center; }
-.mode-blocked { font-size: var(--fs-meta); color: var(--muted); line-height: 1.4; }
+.mode-blocked, .mode-count { font-size: var(--fs-meta); color: var(--muted); line-height: 1.4; }
+.mode-count { margin-left: auto; }
+/* Riadok „chýbajú vety" patrí k odkazu nad ním, preto bez deliacej čiary. */
+.mode-row.below-link { border-top: 0; padding-top: 0; }
+.mode-row.below-link .mode-blocked { padding-left: 1.65rem; }
+/* Na telefóne sa počet k názvu nezmestí: ide podeň a šípka ostane vpravo. */
+@media (max-width: 600px) {
+  #clozeLink { display: grid; grid-template-columns: 1fr auto; gap: .15rem 1rem; }
+  #clozeLink .mode-count { grid-row: 2; margin-left: 0; padding-left: 1.65rem; }
+  #clozeLink .mode-count:empty { display: none; }
+  #clozeLink > i { grid-column: 2; grid-row: 1 / span 2; }
+  .mode-row.below-link .app-btn { margin-left: 1.65rem; }
+}
 
 /* ── slová ── */
 .words-section { margin-bottom: 1.5rem; }

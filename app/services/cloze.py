@@ -32,8 +32,9 @@ _INFLECTION_MAX_EXTRA = 4
 # Z frázy sa nevynechávajú krátke slová („the", „you", „si") — nič neprecvičia.
 _PHRASE_GAP_MIN_LENGTH = 4
 
-# Slovo vrátane apostrofu („I've", „don't"), bez číslic na okrajoch nezáleží.
-_WORD_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")
+# Slovo vrátane apostrofu („I've", „don't") a spojovníka („non-verbal"), bez
+# číslic na okrajoch nezáleží. Pomlčka „–" slová delí, oddeľuje repliky dialógu.
+_WORD_RE = re.compile(r"[^\W_]+(?:['’\-\u2010\u2011][^\W_]+)*")
 
 
 # Nemecký, španielsky, taliansky a francúzsky člen a „sich" k heslu patria, ale samy sa nevynechávajú:
@@ -134,7 +135,7 @@ def _candidates(headword: str) -> tuple[list[str], list[str]]:
         return [cleaned], []
     bare = _LEADING_PARTICLE_RE.sub("", cleaned)
     tokens = sorted(
-        {t for t in re.findall(r"\w+", bare) if len(t) >= 3},
+        {t for t in re.findall(r"\w+(?:[\-\u2010\u2011]\w+)*", bare) if len(t) >= 3},
         key=lambda t: (-len(t), t),
     )
     whole = [cleaned] if bare == cleaned else [cleaned, bare]

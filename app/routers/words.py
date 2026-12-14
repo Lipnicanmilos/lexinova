@@ -28,7 +28,7 @@ from app.utils import utcnow
 from app.services.cloze import ClozePools, build_task
 from app.schemas.word import (
     WordCreate, WordResponse, WordUpdate, WordListResponse,
-    TestConfig, TestResult, KnowledgeLevelUpdate, ReviewSession, ClozeItem
+    TestConfig, TestResult, KnowledgeLevelUpdate, ReviewSession, ClozeItem, ClozeReady
 )
 
 router = APIRouter(prefix="/api/v1/words", tags=["words"])
@@ -344,23 +344,15 @@ def start_test(
     swap = test_config.test_direction == "translation_to_original"
     return [create_word_response(word, swap_direction=swap) for word in words]
 
-@router.post("/cloze/start", response_model=List[ClozeItem])
-def start_cloze(
-    test_config: TestConfig,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_authenticated_user)
-):
-    """Úlohy dopĺňania do viet: veta s vynechaným slovom a výber z možností.
-
-    Slovo potrebuje príkladovú vetu, v ktorej sa dá nájsť; fráza (heslo
-    z viacerých slov) vetu nepotrebuje, vynechá sa slovo priamo z nej
-    (viď services/cloze.py). Nesprávne možnosti sú z tej istej sady.
-    Výsledok sa odosiela cez `/test/submit` rovnako ako pri kartičkách.
+def _load_for_cloze(db: Session, current_user: User, category_id: Optional[int]):
+    """Slová na dopĺňanie do viet: (slová, úroveň slova, posledný test slova,
+    úloha zo slova). Posledné tri sú funkcie; úloha je None, keď sa zo slova
+    spraviť nedá.
     """
     overlay = False
     query = db.query(Word)
-    if test_config.category_id:
-        category = db.query(Category).filter(Category.id == test_config.category_id).first()
+    if category_id:
+        category = db.query(Category).filter(Category.id == category_id).first()
         if category and category.user_id != current_user.id:
             # Cudzia sada je prístupná len cez triedu; pokrok je potom v overlayi.
             overlay = is_shared_category(db, current_user.id, category.id)
@@ -379,13 +371,13 @@ def start_cloze(
     words = query.all()
     progress_map = get_progress_map(db, current_user.id, [w.id for w in words]) if overlay else {}
 
-    def _level(word):
+    def level_of(word):
         if overlay:
             progress = progress_map.get(word.id)
             return progress.knowledge_level if progress else KnowledgeLevel.DONT_KNOW
         return word.knowledge_level or KnowledgeLevel.DONT_KNOW
 
-    def _last_tested(word):
+    def last_tested_of(word):
         if overlay:
             progress = progress_map.get(word.id)
             return progress.last_tested if progress else None
@@ -401,23 +393,73 @@ def start_cloze(
         for category_id, headwords in headwords_by_category.items()
     }
 
-    wanted = {lv.value for lv in test_config.knowledge_levels}
-    items = []
-    for word in words:
-        if wanted and _level(word).value not in wanted:
-            continue
-        task = build_task(
+    def task_of(word):
+        return build_task(
             word.original_word,
             word.translation,
             word.example_sentence,
             word.example_translation,
             pools_by_category[word.category_id],
         )
+
+    return words, level_of, last_tested_of, task_of
+
+
+@router.get("/cloze/ready", response_model=ClozeReady)
+def cloze_ready(
+    category_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_authenticated_user)
+):
+    """Koľko slov sady sa dá práve teraz dopĺňať do viet.
+
+    Ráta sa rovnakou cestou, akou úlohy vznikajú, a v tej istej skupine, akú
+    režim otvorí: slová, ktoré človek nevie; keď z nich úloha spraviť nejde
+    ani z jedného, celá sada.
+    """
+    words, level_of, _, task_of = _load_for_cloze(db, current_user, category_id)
+    ready_ids = {word.id for word in words if task_of(word)}
+
+    unknown = [word for word in words if level_of(word) != KnowledgeLevel.KNOW]
+    unknown_only = any(word.id in ready_ids for word in unknown)
+    group = unknown if unknown_only else words
+
+    return ClozeReady(
+        ready=sum(word.id in ready_ids for word in group),
+        total=len(group),
+        missing=sum(word.id not in ready_ids and not word.example_sentence for word in group),
+        unknown_only=unknown_only,
+    )
+
+
+@router.post("/cloze/start", response_model=List[ClozeItem])
+def start_cloze(
+    test_config: TestConfig,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_authenticated_user)
+):
+    """Úlohy dopĺňania do viet: veta s vynechaným slovom a výber z možností.
+
+    Slovo potrebuje príkladovú vetu, v ktorej sa dá nájsť; fráza (heslo
+    z viacerých slov) vetu nepotrebuje, vynechá sa slovo priamo z nej
+    (viď services/cloze.py). Nesprávne možnosti sú z tej istej sady.
+    Výsledok sa odosiela cez `/test/submit` rovnako ako pri kartičkách.
+    """
+    words, level_of, last_tested_of, task_of = _load_for_cloze(
+        db, current_user, test_config.category_id
+    )
+
+    wanted = {lv.value for lv in test_config.knowledge_levels}
+    items = []
+    for word in words:
+        if wanted and level_of(word).value not in wanted:
+            continue
+        task = task_of(word)
         if task:
             items.append((word, task))
 
     # Ako test kartičiek: podľa úrovne, potom najdlhšie netestované prvé.
-    items.sort(key=lambda item: (_level(item[0]).value, _last_tested(item[0]) or datetime.min))
+    items.sort(key=lambda item: (level_of(item[0]).value, last_tested_of(item[0]) or datetime.min))
 
     return [
         ClozeItem(

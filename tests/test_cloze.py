@@ -144,9 +144,27 @@ PHRASES = [
     ("le siège côté hublot", True), ("I love you", True),
     ("look forward to", True), ("How long have you lived here?", True),
     ("I've just made it", True),          # apostrof slovo nedelí
+    ("non-verbal communication", False), ("well-known", False),  # ani spojovník
+    ("a well-known brand", True), ("Sure – why not", True),      # pomlčka áno
 ])
 def test_three_words_make_a_phrase(headword, expected):
     assert is_phrase(headword) is expected
+
+
+def test_hyphenated_word_is_blanked_whole():
+    """Z „non-verbal communication" vznikala medzera „non-verbal ____" bez vety."""
+    pools = ClozePools.from_headwords(["non-verbal communication", "panic", "pill"])
+    assert build_task("non-verbal communication", "neverbálna komunikácia", None, None, pools) is None
+
+    task = build_task("non-verbal communication", "neverbálna komunikácia",
+                      "Non-verbal communication matters.", None, pools)
+    assert (task.hidden, task.after) == ("Non-verbal communication", " matters.")
+
+    assert split_sentence("She gave a non-verbal sign.", "non-verbal language") == (
+        "She gave a ", "non-verbal", " sign.")
+    for seed in range(20):
+        hidden = split_phrase("She is a well-known singer", random.Random(seed))[1]
+        assert hidden in {"well-known", "singer"}
 
 
 def test_phrase_gap_is_a_longer_word_that_does_not_start_a_sentence():
@@ -281,6 +299,53 @@ def test_cloze_is_empty_when_the_set_has_a_single_word(client, db_factory):
     assert _start(client, category_id).json() == []
 
 
+def _ready(client, category_id):
+    return client.get(f"/api/v1/words/cloze/ready?category_id={category_id}")
+
+
+def test_ready_count_matches_what_the_mode_opens(client, db_factory):
+    """Z troch slov, ktoré človek nevie, má úlohu „gate" a „travel"; „go" vetu
+    má, len sa v nej nenájde, takže ako chýbajúca sa neráta."""
+    _register_and_login(client, "cloze11@example.com")
+    category_id = _seed(client, db_factory, "cloze11@example.com", AIRPORT)
+
+    assert _ready(client, category_id).json() == {
+        "ready": 2, "total": 4, "missing": 1, "unknown_only": True}
+    assert len(_start(client, category_id, ["dont_know", "learning"]).json()) == 2
+
+
+def test_ready_count_falls_back_to_the_whole_set(client, db_factory):
+    """Vetu má len slovo, ktoré už človek vie — výber „čo nevieš" by bol prázdny."""
+    _register_and_login(client, "cloze12@example.com")
+    category_id = _seed(client, db_factory, "cloze12@example.com", [
+        ("gate", "brána", "The gate is closed.", KnowledgeLevel.KNOW),
+        ("delay", "meškanie", None, KnowledgeLevel.DONT_KNOW),
+    ])
+
+    assert _ready(client, category_id).json() == {
+        "ready": 1, "total": 2, "missing": 1, "unknown_only": False}
+    assert len(_start(client, category_id).json()) == 1
+
+
+def test_ready_count_is_zero_without_sentences(client, db_factory):
+    _register_and_login(client, "cloze13@example.com")
+    category_id = _seed(client, db_factory, "cloze13@example.com", [
+        ("gate", "brána", None, KnowledgeLevel.DONT_KNOW),
+        ("delay", "meškanie", None, KnowledgeLevel.DONT_KNOW),
+    ])
+
+    assert _ready(client, category_id).json() == {
+        "ready": 0, "total": 2, "missing": 2, "unknown_only": False}
+
+
+def test_ready_count_refuses_someone_elses_set(client, db_factory):
+    _register_and_login(client, "cloze14@example.com")
+    category_id = _seed(client, db_factory, "cloze14@example.com", AIRPORT)
+
+    _register_and_login(client, "cloze14b@example.com")
+    assert _ready(client, category_id).status_code == 404
+
+
 def test_cloze_refuses_someone_elses_set(client, db_factory):
     _register_and_login(client, "cloze5@example.com")
     category_id = _seed(client, db_factory, "cloze5@example.com", AIRPORT)
@@ -348,11 +413,12 @@ def test_set_page_links_to_the_cloze_mode(client, db_factory):
 
     assert f'href="/test?category={category_id}&mode=cloze&level=dont_know"' in page
 
-    # Sada, z ktorej úlohu spraviť nejde, nesmie viesť na prázdnu obrazovku:
-    # skript odkaz vymení za tlačidlo, ktoré vety doplní.
+    # Pri odkaze je počet pripravených slov a pod ním tlačidlo, ktoré doplní
+    # vety ostatným; počet dáva server, skript ho sám neodhaduje.
+    assert 'id="clozeCount"' in page
     assert 'id="clozeBlocked"' in page and 'id="clozeFillBtn"' in page
     script = client.get("/static/js/page-category_words.js").text
-    assert "function renderClozeTile" in script and "renderClozeTile();" in script
+    assert "/api/v1/words/cloze/ready" in script and "renderClozeTile();" in script
 
 
 def test_phrase_is_found_in_its_sentence_even_with_another_article():

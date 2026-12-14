@@ -66,6 +66,14 @@ class TestConfig(BaseModel):
     limit: int = Field(default=10, ge=1, le=1000)  # Limit between 1 and 1000
     test_direction: str = "original_to_translation"  # "original_to_translation" or "translation_to_original"
 
+class ClozeReady(BaseModel):
+    """Koľko slov sady sa dá dopĺňať do viet. Čísla sú za skupinu, ktorú režim
+    otvorí: s `unknown_only` len slová, ktoré človek nevie, inak celá sada."""
+    ready: int
+    total: int
+    missing: int        # úlohu nemajú, lebo im chýba príkladová veta
+    unknown_only: bool
+
 class ClozeItem(BaseModel):
     """Jedna úloha dopĺňania do vety. `id`, `original_word` a `translation`
     sú z toho istého slova — výsledok sa odosiela rovnako ako pri kartičkách."""

@@ -24,7 +24,7 @@ def _set_page(client, db_factory, email="modes@example.com"):
 def test_main_actions_stay_outside_the_collapsed_group(client, db_factory):
     page = _set_page(client, db_factory)
 
-    collapsed = page.index('<details class="more-modes">')
+    collapsed = page.index('<details class="more-modes"')
     for label in ('data-sk="Učiť sa"', 'data-sk="Listuj"', 'data-sk="Počúvať"', 'data-sk="S Lexi"'):
         assert page.index(label) < collapsed, label
 
@@ -32,7 +32,7 @@ def test_main_actions_stay_outside_the_collapsed_group(client, db_factory):
 def test_other_ways_to_practise_are_collapsed_but_still_there(client, db_factory):
     page = _set_page(client, db_factory, "modes2@example.com")
 
-    start = page.index('<details class="more-modes">')
+    start = page.index('<details class="more-modes"')
     group = page[start:page.index('</details>', start)]
     for label in ("Dopĺňanie do viet", "Osemsmerovka"):
         assert f'data-sk="{label}"' in group, label
