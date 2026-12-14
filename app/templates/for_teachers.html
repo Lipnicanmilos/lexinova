@@ -60,17 +60,12 @@
         .step h3 { font-size: 1.05rem; font-weight: 800; margin-bottom: .4rem; }
         .step p { color: var(--muted); font-size: .93rem; line-height: 1.55; }
 
-        /* Miesto pre screenshoty. Kým nie sú, drží rám s popisom, aby stránka
-           nevyzerala rozbito — a aby bolo jasné, čo tam patrí. */
+        /* Obrázky triedy vyrába scripts/make_teacher_shot.py zo skutočnej
+           obrazovky /classes s vymyslenou triedou. */
         .shot { margin: 0 0 2.5rem; }
         .shot figure { margin: 0; border: 1px solid var(--border); border-radius: 18px; overflow: hidden; background: var(--surface); }
         .shot img { display: block; width: 100%; height: auto; }
         .shot figcaption { padding: .8rem 1rem; font-size: .85rem; color: var(--muted); border-top: 1px solid var(--border); }
-        .shot-placeholder {
-            display: flex; align-items: center; justify-content: center;
-            min-height: 260px; padding: 2rem; text-align: center;
-            color: var(--muted); font-size: .9rem; background: var(--surface-2);
-        }
 
         .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.75rem; margin-bottom: 1.5rem; }
         .panel h2 { font-size: 1.25rem; font-weight: 800; margin-bottom: .9rem; }
@@ -116,7 +111,7 @@
         <div class="step">
             <div class="step-num">2</div>
             <h3>Rozdaj kód žiakom</h3>
-            <p>Žiak zadá kód a prezývku. Nepotrebuje e-mail ani telefón, takže sa pripoja aj mladší žiaci a nikto nerieši súhlasy so spracovaním osobných údajov.</p>
+            <p>Žiak zadá kód a prezývku. Nepotrebuje e-mail ani telefón, takže sa pripoja aj mladší žiaci.</p>
         </div>
         <div class="step">
             <div class="step-num">3</div>
@@ -127,9 +122,11 @@
 
     <div class="shot">
         <figure>
-            <div class="shot-placeholder" data-shot="trieda">
-                Sem príde screenshot obrazovky triedy s kódom a zoznamom žiakov.
-            </div>
+            <picture>
+                <source media="(max-width: 640px)" srcset="/static/img/trieda-sk-mobil.webp?v={{ app_version }}" width="780" height="1170">
+                <img src="/static/img/trieda-sk.webp?v={{ app_version }}" width="1800" height="1948" loading="lazy" decoding="async"
+                     alt="Obrazovka triedy 7.B angličtina s kódom na pripojenie, priradenými sadami a zoznamom piatich žiakov">
+            </picture>
             <figcaption>Trieda s kódom na pripojenie a prehľadom žiakov.</figcaption>
         </figure>
     </div>
@@ -176,7 +173,7 @@
         <div class="step">
             <div class="step-num">2</div>
             <h3>Share the code</h3>
-            <p>A student enters the code and a nickname. No e-mail, no phone number — younger students can join and nobody has to deal with consent forms.</p>
+            <p>A student enters the code and a nickname. No e-mail and no phone number, so younger students can join too.</p>
         </div>
         <div class="step">
             <div class="step-num">3</div>
@@ -187,9 +184,11 @@
 
     <div class="shot">
         <figure>
-            <div class="shot-placeholder" data-shot="class">
-                A screenshot of the class screen with its join code and student list goes here.
-            </div>
+            <picture>
+                <source media="(max-width: 640px)" srcset="/static/img/trieda-en-mobil.webp?v={{ app_version }}" width="780" height="1170">
+                <img src="/static/img/trieda-en.webp?v={{ app_version }}" width="1800" height="1948" loading="lazy" decoding="async"
+                     alt="The 7.B English class screen with its join code, assigned sets and a list of five students">
+            </picture>
             <figcaption>A class with its join code and student overview.</figcaption>
         </figure>
     </div>

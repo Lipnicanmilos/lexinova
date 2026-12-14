@@ -48,3 +48,21 @@ def test_promise_matches_what_the_app_does(client):
     assert CLASS_LIMIT_FREE == 1
     html = client.get("/pre-ucitelov").text
     assert "Prvá trieda je zadarmo" in html
+
+
+def test_class_screenshots_are_real(client):
+    """Na stránke mesiace visel rámik „Sem príde screenshot“."""
+    for url in ("/pre-ucitelov", "/en/pre-ucitelov"):
+        html = client.get(url).text
+        assert "shot-placeholder" not in html and "Sem príde" not in html
+
+        images = re.findall(r'/static/img/trieda-[\w-]+\.webp', html)
+        assert len(images) == 2, "obrázok pre počítač a pre telefón"
+        for image in images:
+            assert client.get(image).status_code == 200, image
+
+
+def test_page_does_not_promise_freedom_from_consents(client):
+    """Aj prezývka môže byť osobný údaj, to stránka nesmie školám sľubovať."""
+    assert "súhlasy" not in client.get("/pre-ucitelov").text
+    assert "consent" not in client.get("/en/pre-ucitelov").text
