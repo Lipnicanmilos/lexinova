@@ -102,9 +102,11 @@ timing.install(engine)
 
 app = FastAPI(lifespan=lifespan)
 
-# Windows nemá woff2/ttf v registri MIME typov — bez tohto sa font servíruje ako text/plain.
+# Windows nemá woff2/ttf v registri MIME typov a produkčný Linux nepozná webp —
+# bez tohto sa servírujú ako text/plain.
 mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("font/ttf", ".ttf")
+mimetypes.add_type("image/webp", ".webp")
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
