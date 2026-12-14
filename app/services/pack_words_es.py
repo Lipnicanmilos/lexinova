@@ -18,8 +18,8 @@ el equipaje | batožina | Mi equipaje no ha llegado.
 el equipaje de mano | príručná batožina | El equipaje de mano no puede pesar más de diez kilos.
 el retraso | meškanie | El vuelo tiene dos horas de retraso.
 embarcar | nastúpiť do lietadla | Ya podemos embarcar.
-el asiento de pasillo | sedadlo pri uličke | Prefiero un asiento de pasillo.
-el asiento de ventanilla | sedadlo pri okne | ¿Queda algún asiento de ventanilla?
+el asiento de pasillo | sedadlo pri uličke | Tengo las piernas largas, prefiero un asiento de pasillo.
+el asiento de ventanilla | sedadlo pri okne | Desde el asiento de ventanilla se ven las montañas.
 la aduana | colnica | Nos pararon en la aduana.
 el control de pasaportes | pasová kontrola | Hay mucha cola en el control de pasaportes.
 el vuelo de conexión | nadväzujúci let | He perdido mi vuelo de conexión.

@@ -36,10 +36,16 @@ _PHRASE_GAP_MIN_LENGTH = 4
 _WORD_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")
 
 
-# Nemecký a španielsky člen a „sich" k heslu patria, ale samy sa nevynechávajú:
+# Nemecký, španielsky a taliansky člen a „sich" k heslu patria, ale samy sa nevynechávajú:
 # vo vete by medzera padla na „die" namiesto podstatného mena. Len pred ďalším
-# slovom, anglické „to die" ostáva celé.
-_LEADING_PARTICLE_RE = re.compile(r"^(?:der|die|das|sich|el|la|los|las)\s+(?=\S)", re.IGNORECASE)
+# slovom, anglické „to die" ostáva celé. Talianske „i" len malým, veľké „I" je
+# anglické zámeno („I love you").
+_LEADING_PARTICLE_RE = re.compile(
+    r"^(?:(?:(?i:der|die|das|sich|el|la|los|las|il|lo|gli|le)|i)\s+(?=\S)|(?i:l)['’](?=\w))"
+)
+# Predložky, ktoré za členom len spájajú jeden pojem: „la tarjeta de embarque",
+# „il bagaglio a mano".
+_LINKING_WORDS = {"de", "di", "da", "a", "in"}
 
 
 @dataclass
@@ -58,13 +64,13 @@ def phrase_words(text: str) -> list:
 
 
 def is_phrase(headword: str) -> bool:
-    """Člen sa nepočíta a po ňom ani „de": „la tarjeta de embarque" je jeden
-    pojem, nie fráza."""
+    """Člen sa nepočíta a po ňom ani spájacie predložky: „la tarjeta de
+    embarque" je jeden pojem, nie fráza."""
     text = (headword or "").strip()
     bare = _LEADING_PARTICLE_RE.sub("", text)
     words = phrase_words(bare)
     if bare != text:
-        words = [w for w in words if w.lower() != "de"]
+        words = [w for w in words if w.lower() not in _LINKING_WORDS]
     return len(words) >= PHRASE_MIN_WORDS
 
 

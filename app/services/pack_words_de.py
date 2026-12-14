@@ -19,8 +19,8 @@ das Gepäck | batožina | Mein Gepäck ist noch nicht da.
 das Handgepäck | príručná batožina | Ich reise nur mit Handgepäck.
 die Verspätung | meškanie | Der Flug hat zwei Stunden Verspätung.
 einsteigen | nastúpiť | Wir können jetzt einsteigen.
-der Gangplatz | sedadlo pri uličke | Ich hätte gern einen Gangplatz.
-der Fensterplatz | sedadlo pri okne | Ist der Fensterplatz noch frei?
+der Gangplatz | sedadlo pri uličke | Ich habe lange Beine und nehme lieber den Gangplatz.
+der Fensterplatz | sedadlo pri okne | Vom Fensterplatz aus sieht man die Berge.
 der Zoll | colnica | Am Zoll mussten wir lange warten.
 die Passkontrolle | pasová kontrola | Vor der Passkontrolle steht eine lange Schlange.
 der Anschlussflug | nadväzujúci let | Ich habe meinen Anschlussflug verpasst.

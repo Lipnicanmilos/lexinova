@@ -94,6 +94,7 @@ def _clean(db_factory):
     ("Auf die Frage nach der Uhr lacht er.", "die Uhr", ("Auf die Frage nach der ", "Uhr", " lacht er.")),  # nie samotný člen
     ("Ich muss mich umziehen.", "sich umziehen", ("Ich muss mich ", "umziehen", ".")),
     ("Aquí tiene su tarjeta de embarque.", "la tarjeta de embarque", ("Aquí tiene su ", "tarjeta de embarque", ".")),
+    ("La nostra uscita è la B12.", "l'uscita", ("La nostra ", "uscita", " è la B12.")),
     ("Many plants die in winter.", "to die", ("Many plants ", "die", " in winter.")),
 ])
 def test_split_finds_the_word(sentence, headword, expected):
@@ -139,6 +140,7 @@ PHRASES = [
 @pytest.mark.parametrize("headword, expected", [
     ("gate", False), ("to travel", False), ("der Hund", False), ("die einfache Fahrt", False),
     ("la tarjeta de embarque", False), ("Soy de Eslovaquia", True),
+    ("il bagaglio a mano", False), ("la carta d'imbarco", False), ("I love you", True),
     ("look forward to", True), ("How long have you lived here?", True),
     ("I've just made it", True),          # apostrof slovo nedelí
 ])

@@ -119,7 +119,7 @@
             border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-sm); font-weight: 700;
         }
         .pack-summary[hidden] { display: none; }
-        .pack-languages { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1rem; }
+        .pack-languages { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem; margin-top: 1rem; }
         .pack-languages button {
             min-height: 44px; padding: 0 .7rem; border: 1px solid var(--border-strong); border-radius: 999px;
             background: var(--surface); color: var(--text); font: inherit; font-size: .95rem; font-weight: 700; cursor: pointer;

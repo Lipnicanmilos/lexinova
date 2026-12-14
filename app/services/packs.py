@@ -1,8 +1,8 @@
 """Hotové balíčky slovíčok, ktoré si človek zapne jedným klikom.
 
 Anglické balíčky sú tie isté témy ako verejné stránky `/slovicka/…`
-(services/seo_topics.py), aby sa slová neudržiavali dvakrát. Nemecké a španielske
-majú vlastné slová v services/pack_words_de.py a pack_words_es.py.
+(services/seo_topics.py), aby sa slová neudržiavali dvakrát. Ostatné jazyky
+majú vlastné slová v services/pack_words_<jazyk>.py.
 
 Balíček je spoločná sada, rovnako ako sada triedy: slová patria účtu appky,
 pokrok každého človeka je vo `word_progress`. Nepočíta sa do limitu sád.
@@ -23,6 +23,7 @@ from app.models.user import User
 from app.models.word import Word, clean_example
 from app.services.pack_words_de import WORDS as GERMAN_WORDS
 from app.services.pack_words_es import WORDS as SPANISH_WORDS
+from app.services.pack_words_it import WORDS as ITALIAN_WORDS
 from app.services.seo_topics import get_topic
 
 OWNER_NAME = "LexiNova balíčky"
@@ -98,6 +99,7 @@ _LANGUAGES = [
     ("en", _english_pack),
     ("de", _maker("de", "nemčina", GERMAN_WORDS)),
     ("es", _maker("es", "španielčina", SPANISH_WORDS)),
+    ("it", _maker("it", "taliančina", ITALIAN_WORDS)),
 ]
 
 
