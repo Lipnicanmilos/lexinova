@@ -89,6 +89,14 @@ def test_czech_excel_export_keeps_its_characters():
     assert decode_text_file("﻿mačka".encode("utf-8")) == "mačka"
 
 
+def test_column_names_are_not_a_word():
+    assert parse_input("slovo;preklad\ndog;pes\ncat;mačka").pairs == [("dog", "pes"), ("cat", "mačka")]
+    assert parse_input("English\tSlovak\ndog\tpes").pairs == [("dog", "pes")]
+    # Skutočné slovíčka, ktoré sa na hlavičku len podobajú, ostanú.
+    assert parse_input("word = slovo\ndog = pes").pairs[0] == ("word", "slovo")
+    assert parse_input("slovo;preklad").pairs == [("slovo", "preklad")]
+
+
 def test_excel_uses_the_first_two_columns_and_skips_empty_rows():
     pairs = pairs_from_excel(_xlsx([
         ["slovo", "preklad", "poznámka"], ["dog", "pes", "x"], [None, "nič", None], ["cat", "mačka", None],

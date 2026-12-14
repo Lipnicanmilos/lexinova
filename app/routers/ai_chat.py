@@ -21,7 +21,8 @@ from app.schemas.ai_chat import (
     ChatStartRequest,
     ChatStartResponse,
 )
-from app.services.ai_category_service import GROQ_MODEL_DEFAULT, GeminiRateLimited, gemini_model
+from app.services.ai_category_service import GROQ_MODEL_DEFAULT, gemini_model
+from app.services.ai_race import CHAT_HEAD_START_S, first_answer
 from app.services.ai_chat_service import (
     CHAT_MAX_USER_MESSAGES,
     CHAT_MESSAGE_MAX_LENGTH,
@@ -29,7 +30,7 @@ from app.services.ai_chat_service import (
     generate_chat_reply,
 )
 from app.services.limits import consume_ai_quota, refund_ai_quota
-from app.services.runtime import SECRET_KEY, limiter, logger
+from app.services.runtime import SECRET_KEY, limiter
 from app.services.session_auth import get_authenticated_user
 
 router = APIRouter(prefix="/api/v1/categories", tags=["ai-chat"])
@@ -67,29 +68,27 @@ def _pick_words(rows: list) -> list:
 
 async def _ask_ai(words: list, level: str, messages: list) -> str:
     """Odpoveď AI podľa reťazca providerov; chyby mapuje na 429/502."""
-    rate_limited = False
-    for provider in _provider_chain("gemini"):
-        try:
-            return await generate_chat_reply(
-                provider=provider,
-                api_key=os.getenv(AI_PROVIDER_KEYS[provider]),
-                model=(
-                    os.getenv("GROQ_MODEL", GROQ_MODEL_DEFAULT)
-                    if provider == "groq"
-                    else gemini_model()
-                ),
-                words=[{"original_word": w.original_word, "translation": w.translation} for w in words],
-                level=level,
-                language_from=words[0].language_from or "en",
-                language_to=words[0].language_to or "sk",
-                messages=messages,
-            )
-        except GeminiRateLimited:
-            rate_limited = True
-            logger.warning("AI chat rate-limited (provider=%s)", provider)
-        except Exception:
-            logger.exception("AI chat failed (provider=%s)", provider)
+    async def ask(provider: str) -> str:
+        return await generate_chat_reply(
+            provider=provider,
+            api_key=os.getenv(AI_PROVIDER_KEYS[provider]),
+            model=(
+                os.getenv("GROQ_MODEL", GROQ_MODEL_DEFAULT)
+                if provider == "groq"
+                else gemini_model()
+            ),
+            words=[{"original_word": w.original_word, "translation": w.translation} for w in words],
+            level=level,
+            language_from=words[0].language_from or "en",
+            language_to=words[0].language_to or "sk",
+            messages=messages,
+        )
 
+    reply, rate_limited = await first_answer(
+        _provider_chain("gemini"), ask, what="AI chat", head_start=CHAT_HEAD_START_S,
+    )
+    if reply:
+        return reply
     if rate_limited:
         raise HTTPException(status_code=429, detail="AI je práve vyťažená. Skús to prosím o chvíľu.")
     raise HTTPException(status_code=502, detail="AI neodpovedala. Skús to prosím znova.")

@@ -208,9 +208,12 @@ def _add_words(db: Session, user_id: int, profile: TutorProfile, words: List[dic
     return added
 
 
-async def finalize_session(db: Session, session: TutorSession, profile: TutorProfile) -> dict:
+async def finalize_session(
+    db: Session, session: TutorSession, profile: TutorProfile, *, keep_level: bool = False,
+) -> dict:
     """Zhrnie reláciu do pamäte. Vyhodí výnimku, ak AI zlyhá — relácia potom
-    ostane otvorená a dá sa zhrnúť znova."""
+    ostane otvorená a dá sa zhrnúť znova. `keep_level`: úroveň si človek práve
+    zvolil, odhad AI zo staršieho rozhovoru ju nesmie prepísať."""
     history = _history(db, session.id)
     if session.user_messages <= 0 or not any(m["role"] == "user" for m in history):
         # Len pozdrav, používateľ nič nenapísal — nie je čo pamätať.
@@ -239,14 +242,15 @@ async def finalize_session(db: Session, session: TutorSession, profile: TutorPro
         profile.facts = facts
     if mistakes:
         profile.mistakes = mistakes
-    profile.level = level
+    if not keep_level:
+        profile.level = level
     profile.sessions_count = (profile.sessions_count or 0) + 1
     session.summary = summary
     session.ended_at = utcnow()
 
     words_added = _add_words(db, session.user_id, profile, svc.clean_new_words(data.get("new_words")))
     db.commit()
-    return {"summary": summary, "words_added": words_added, "level": level}
+    return {"summary": summary, "words_added": words_added, "level": profile.level}
 
 
 @router.get("/state")
@@ -340,7 +344,10 @@ async def start_session(payload: TutorStartRequest, request: Request, db: Sessio
     notes = svc.build_memory_notes(profile, svc.recent_summaries(db, user_id), [])
     calls = [svc.generate_reply(instructions=instructions, notes=notes, history=[])]
     if open_sessions:
-        calls.append(asyncio.wait_for(finalize_session(db, open_sessions[0], profile), LAZY_SUMMARY_TIMEOUT_S))
+        calls.append(asyncio.wait_for(
+            finalize_session(db, open_sessions[0], profile, keep_level=bool(payload.level)),
+            LAZY_SUMMARY_TIMEOUT_S,
+        ))
     reply, *summary_result = await asyncio.gather(*calls, return_exceptions=True)
     if summary_result and isinstance(summary_result[0], BaseException):
         old = open_sessions[0]

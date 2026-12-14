@@ -302,6 +302,17 @@ def test_closed_without_ending_is_summarized_at_next_start(client, db_factory, a
         db.close()
 
 
+def test_lazy_summary_keeps_the_level_the_learner_just_chose(client, db_factory, ai):
+    """14. 12. 2026 na produkcii: zvolené B1 prepísal odhad zo starého rozhovoru na A2."""
+    _register_and_login(client, "tutor-level@example.com", db_factory=db_factory)
+    old = _start(client, level="A2").json()
+    _say(client, old["session_id"], "Hello there")
+
+    assert _start(client, level="C1").json()["level"] == "C1"
+    assert len(ai["summary"]) == 1   # starý rozhovor sa do pamäte dostal
+    assert client.get("/api/v1/tutor/state").json()["profile"]["level"] == "C1"
+
+
 def test_failed_lazy_summary_does_not_block_new_session(client, db_factory, ai, monkeypatch):
     _register_and_login(client, "tutor-lazyfail@example.com", db_factory=db_factory)
     first = _start(client).json()["session_id"]

@@ -45,6 +45,17 @@ _INLINE_MAX_WORDS = 3
 # „vytvor mi sadu podľa tohto článku" ako „slovo" a uloženie spadlo.
 WORD_MAX_LENGTH = 100
 
+# Hlavička tabuľky uloženej ako CSV. Obe strany musia byť názov stĺpca, inak by
+# vypadla skutočná dvojica „word = slovo".
+_HEADER_LEFT = frozenset({
+    "slovo", "slová", "slovíčko", "slovíčka", "výraz", "pojem", "originál", "anglicky", "angličtina",
+    "word", "words", "term", "original", "original_word", "original word", "vocabulary", "english", "front",
+})
+_HEADER_RIGHT = frozenset({
+    "preklad", "význam", "slovensky", "slovenčina", "česky", "čeština", "překlad",
+    "translation", "meaning", "definition", "slovak", "czech", "back",
+})
+
 _STRONG_SEPARATOR = re.compile(r"\t+|\s*=\s*|\s*;\s*")
 _DASH_SEPARATOR = re.compile(r"\s+[-–—]\s+")
 _COUNT_RE = re.compile(r"(?<![\d.,])(\d{1,3})(?![\d.,])")
@@ -94,6 +105,15 @@ def split_pair(line: str, multiline: bool = True) -> Optional[tuple]:
     return None
 
 
+def drop_header(pairs: list) -> list:
+    """Prvý riadok „slovo;preklad" je názov stĺpcov, nie slovíčko."""
+    if len(pairs) > 1:
+        left, right = (side.strip().lower() for side in pairs[0])
+        if left in _HEADER_LEFT and right in _HEADER_RIGHT:
+            return pairs[1:]
+    return pairs
+
+
 def _topic_count(text: str) -> int:
     """„30 slovíčok o letisku" chce 30 slov; bez čísla platí predvolený počet."""
     for match in _COUNT_RE.finditer(text):
@@ -131,7 +151,7 @@ def parse_input(text: str) -> ParsedInput:
     multiline = len(lines) > 1
     pairs = [pair for pair in (split_pair(line, multiline) for line in lines) if pair]
     if lines and len(pairs) >= len(lines) * _PAIRS_MIN_SHARE:
-        return ParsedInput(PAIRS, pairs=pairs[:MAX_PREVIEW_WORDS])
+        return ParsedInput(PAIRS, pairs=drop_header(pairs)[:MAX_PREVIEW_WORDS])
 
     if len(lines) >= _LIST_MIN_LINES and all(len(line) <= WORD_MAX_LENGTH for line in lines):
         return ParsedInput(LIST, words=lines[:MAX_PREVIEW_WORDS])

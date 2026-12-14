@@ -42,6 +42,7 @@ from app.services.ai_category_service import (
     gemini_unpaid,
     post_gemini,
 )
+from app.services.ai_race import CHAT_HEAD_START_S, first_answer
 from app.services.runtime import logger
 
 TUTOR_LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
@@ -225,6 +226,7 @@ How to talk:
   reply in {target} as usual (give them the {target} phrase they need and ask them to try it),
   and END the reply with ONE extra line that starts with "ⓘ " and is written in {native}:
   the {target} phrase with its meaning, or a one-sentence explanation. Keep that line under 25 words.
+  Address the learner informally there (Slovak/Czech "ty", never "vy").
   Never add the "ⓘ " line when the learner wrote only in {target} and did not ask for help.
 - If they ask how to say something or what a word means, answer briefly, then continue.
 - This is language practice. If asked for unrelated help (homework, code, medical, legal or
@@ -344,23 +346,15 @@ async def _ask_provider(
 
 
 async def _ask(**kwargs) -> str:
-    """Prejde reťazec providerov, kým niektorý neodpovie neprázdnym textom.
+    """Prvá neprázdna odpoveď z reťazca providerov (`ai_race.first_answer`).
     Ak všetci zlyhali a aspoň jeden pre kvótu, vyhodí `GeminiRateLimited`
     (router z toho spraví 429 „skús o chvíľu"), inak `RuntimeError`."""
-    rate_limited = False
-    for provider in provider_chain():
-        try:
-            text = await _ask_provider(provider, **kwargs)
-        except GeminiRateLimited:
-            rate_limited = True
-            logger.warning("Tutor: provider %s rate-limited", provider)
-            continue
-        except Exception:
-            logger.exception("Tutor: provider %s failed", provider)
-            continue
-        if isinstance(text, str) and text.strip():
-            return text
-        logger.warning("Tutor: provider %s returned empty text", provider)
+    text, rate_limited = await first_answer(
+        provider_chain(), lambda provider: _ask_provider(provider, **kwargs), what="Tutor",
+        head_start=CHAT_HEAD_START_S, usable=lambda answer: isinstance(answer, str) and bool(answer.strip()),
+    )
+    if text:
+        return text
     if rate_limited:
         raise GeminiRateLimited("Tutor: all providers are rate-limited")
     raise RuntimeError("Tutor: no provider answered")

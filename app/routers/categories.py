@@ -45,6 +45,7 @@ from app.services.ai_category_service import (
     translate_word_list,
     validate_ai_category_payload,
 )
+from app.services.ai_race import first_answer, has_words, head_start_for
 from app.services.article import ArticleError, fetch_article_text
 from app.services.set_input import (
     ARTICLE, FILE_MAX_BYTES, LIST, WORD_MAX_LENGTH, MAX_TOPIC_LENGTH, MIN_TOPIC_COUNT, PAIRS, VIDEO,
@@ -637,44 +638,39 @@ async def _generate_words(ai_data: AICategoryCreateRequest, db: Session, user: U
     # Denný AI limit (Free účet) — započítaj pred volaním AI
     consume_ai_quota(db, user)
 
-    generated = None
-    rate_limited = False
-    for provider in chain:
-        try:
-            if provider == "claude":
-                generated = await generate_category_and_words_claude(
-                    api_key=os.getenv("ANTHROPIC_API_KEY"),
-                    model=os.getenv("CLAUDE_MODEL", "claude-opus-4-8"),
-                    prompt=ai_data.prompt,
-                    language_from=ai_data.language_from,
-                    language_to=ai_data.language_to,
-                    count=ai_data.count,
-                )
-            elif provider == "groq":
-                generated = await generate_category_and_words_groq(
-                    api_key=os.getenv("GROQ_API_KEY"),
-                    model=os.getenv("GROQ_MODEL", GROQ_MODEL_DEFAULT),
-                    prompt=ai_data.prompt,
-                    language_from=ai_data.language_from,
-                    language_to=ai_data.language_to,
-                    count=ai_data.count,
-                )
-            else:
-                generated = await generate_category_and_words_gemini(
-                    api_key=os.getenv("GEMINI_API_KEY"),
-                    model=gemini_model(),
-                    prompt=ai_data.prompt,
-                    language_from=ai_data.language_from,
-                    language_to=ai_data.language_to,
-                    count=ai_data.count,
-                )
-            break
-        except GeminiRateLimited:
-            # Vyčerpaná kvóta nie je chyba kódu — stačí warning a ďalší provider.
-            rate_limited = True
-            logger.warning("AI category generation rate-limited (provider=%s)", provider)
-        except Exception:
-            logger.exception("AI category generation failed (provider=%s)", provider)
+    async def ask(provider: str):
+        if provider == "claude":
+            return await generate_category_and_words_claude(
+                api_key=os.getenv("ANTHROPIC_API_KEY"),
+                model=os.getenv("CLAUDE_MODEL", "claude-opus-4-8"),
+                prompt=ai_data.prompt,
+                language_from=ai_data.language_from,
+                language_to=ai_data.language_to,
+                count=ai_data.count,
+            )
+        elif provider == "groq":
+            return await generate_category_and_words_groq(
+                api_key=os.getenv("GROQ_API_KEY"),
+                model=os.getenv("GROQ_MODEL", GROQ_MODEL_DEFAULT),
+                prompt=ai_data.prompt,
+                language_from=ai_data.language_from,
+                language_to=ai_data.language_to,
+                count=ai_data.count,
+            )
+        else:
+            return await generate_category_and_words_gemini(
+                api_key=os.getenv("GEMINI_API_KEY"),
+                model=gemini_model(),
+                prompt=ai_data.prompt,
+                language_from=ai_data.language_from,
+                language_to=ai_data.language_to,
+                count=ai_data.count,
+            )
+
+    generated, rate_limited = await first_answer(
+        chain, ask, what="AI category generation",
+        head_start=head_start_for(ai_data.count), usable=has_words,
+    )
 
     if generated is None:
         # Neúspešný pokus nesmie Free účtu ukrojiť z denného AI limitu.
@@ -774,46 +770,41 @@ async def _generate_from_image(
 
     image_b64 = base64.b64encode(image_bytes).decode("ascii")
 
-    generated = None
-    rate_limited = False
-    for provider in chain:
-        try:
-            if provider == "claude":
-                generated = await generate_category_and_words_from_image_claude(
-                    api_key=os.getenv("ANTHROPIC_API_KEY"),
-                    model=os.getenv("CLAUDE_MODEL", "claude-opus-4-8"),
-                    image_b64=image_b64,
-                    media_type=media_type,
-                    language_from=language_from,
-                    language_to=language_to,
-                    max_count=IMAGE_MAX_WORDS,
-                )
-            elif provider == "groq":
-                generated = await generate_category_and_words_from_image_groq(
-                    api_key=os.getenv("GROQ_API_KEY"),
-                    model=os.getenv("GROQ_VISION_MODEL", GROQ_VISION_MODEL_DEFAULT),
-                    image_b64=image_b64,
-                    media_type=media_type,
-                    language_from=language_from,
-                    language_to=language_to,
-                    max_count=IMAGE_MAX_WORDS,
-                )
-            else:
-                generated = await generate_category_and_words_from_image_gemini(
-                    api_key=os.getenv("GEMINI_API_KEY"),
-                    model=gemini_model(),
-                    image_b64=image_b64,
-                    media_type=media_type,
-                    language_from=language_from,
-                    language_to=language_to,
-                    max_count=IMAGE_MAX_WORDS,
-                )
-            break
-        except GeminiRateLimited:
-            rate_limited = True
-            logger.warning("AI image category generation rate-limited (provider=%s)", provider)
-        except Exception:
-            logger.exception("AI image category generation failed (provider=%s)", provider)
+    async def ask(provider: str):
+        if provider == "claude":
+            return await generate_category_and_words_from_image_claude(
+                api_key=os.getenv("ANTHROPIC_API_KEY"),
+                model=os.getenv("CLAUDE_MODEL", "claude-opus-4-8"),
+                image_b64=image_b64,
+                media_type=media_type,
+                language_from=language_from,
+                language_to=language_to,
+                max_count=IMAGE_MAX_WORDS,
+            )
+        elif provider == "groq":
+            return await generate_category_and_words_from_image_groq(
+                api_key=os.getenv("GROQ_API_KEY"),
+                model=os.getenv("GROQ_VISION_MODEL", GROQ_VISION_MODEL_DEFAULT),
+                image_b64=image_b64,
+                media_type=media_type,
+                language_from=language_from,
+                language_to=language_to,
+                max_count=IMAGE_MAX_WORDS,
+            )
+        else:
+            return await generate_category_and_words_from_image_gemini(
+                api_key=os.getenv("GEMINI_API_KEY"),
+                model=gemini_model(),
+                image_b64=image_b64,
+                media_type=media_type,
+                language_from=language_from,
+                language_to=language_to,
+                max_count=IMAGE_MAX_WORDS,
+            )
+
+    generated, rate_limited = await first_answer(
+        chain, ask, what="AI image category generation", usable=has_words,
+    )
 
     if generated is None:
         # Neúspešný pokus nesmie Free účtu ukrojiť z denného AI limitu.
@@ -880,30 +871,24 @@ async def _translate_list(
 
     consume_ai_quota(db, user)
 
-    generated = None
-    rate_limited = False
-    for provider in chain:
-        try:
-            result = await translate_word_list(
-                provider=provider,
-                api_key=os.getenv(AI_PROVIDER_KEYS[provider]),
-                model=(
-                    os.getenv("GROQ_MODEL", GROQ_MODEL_DEFAULT)
-                    if provider == "groq"
-                    else gemini_model()
-                ),
-                words=words,
-                language_from=language_from,
-                language_to=language_to,
-            )
-            if result["words"]:
-                generated = result
-                break
-        except GeminiRateLimited:
-            rate_limited = True
-            logger.warning("AI list translation rate-limited (provider=%s)", provider)
-        except Exception:
-            logger.exception("AI list translation failed (provider=%s)", provider)
+    async def ask(provider: str):
+        return await translate_word_list(
+            provider=provider,
+            api_key=os.getenv(AI_PROVIDER_KEYS[provider]),
+            model=(
+                os.getenv("GROQ_MODEL", GROQ_MODEL_DEFAULT)
+                if provider == "groq"
+                else gemini_model()
+            ),
+            words=words,
+            language_from=language_from,
+            language_to=language_to,
+        )
+
+    generated, rate_limited = await first_answer(
+        chain, ask, what="AI list translation",
+        head_start=head_start_for(len(words)), usable=has_words,
+    )
 
     if generated is None:
         refund_ai_quota(db, user)
@@ -1190,29 +1175,24 @@ async def ai_fill_examples(category_id: int, request: Request, db: Session = Dep
 
     consume_ai_quota(db, user)
 
-    examples = None
-    rate_limited = False
-    for provider in chain:
-        try:
-            examples = await generate_word_examples(
-                provider=provider,
-                api_key=os.getenv(AI_PROVIDER_KEYS[provider]),
-                model=(
-                    os.getenv("GROQ_MODEL", GROQ_MODEL_DEFAULT)
-                    if provider == "groq"
-                    else gemini_model()
-                ),
-                words=batch,
-                language_from=language_from,
-                language_to=language_to,
-            )
-            if examples:
-                break
-        except GeminiRateLimited:
-            rate_limited = True
-            logger.warning("AI examples rate-limited (provider=%s)", provider)
-        except Exception:
-            logger.exception("AI examples generation failed (provider=%s)", provider)
+    async def ask(provider: str):
+        return await generate_word_examples(
+            provider=provider,
+            api_key=os.getenv(AI_PROVIDER_KEYS[provider]),
+            model=(
+                os.getenv("GROQ_MODEL", GROQ_MODEL_DEFAULT)
+                if provider == "groq"
+                else gemini_model()
+            ),
+            words=batch,
+            language_from=language_from,
+            language_to=language_to,
+        )
+
+    examples, rate_limited = await first_answer(
+        chain, ask, what="AI examples generation",
+        head_start=head_start_for(len(batch)),
+    )
 
     if not examples:
         refund_ai_quota(db, user)
