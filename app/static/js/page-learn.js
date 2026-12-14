@@ -45,6 +45,7 @@ let rightCount = 0;
 let wrongItems = [];
 let answered = false;    // na aktuálnu otázku už padla odpoveď
 let revealed = false;    // kartička je otočená
+let muted = false;       // „Teraz nemôžem počúvať": platí do konca tohto učenia
 let guardArmed = false;  // v histórii je strážna položka kvôli tlačidlu späť
 
 const $ = id => document.getElementById(id);
@@ -127,15 +128,17 @@ function revealCard() {
 }
 
 /* ── OTÁZKA ──
-   Počúvanie bez hlasu pre jazyk slova nejde; namiesto neho sa ukáže preklad a
-   hľadá sa to isté slovo medzi tými istými možnosťami. */
+   Počúvanie bez hlasu pre jazyk slova nejde, a nejde ani tomu, kto si teraz
+   zvuk pustiť nemôže; namiesto neho sa ukáže preklad a hľadá sa to isté slovo
+   medzi tými istými možnosťami. */
 function showQuestion(item) {
-    const listen = item.exercise === 'listen' && LexiSpeech.canSpeak(itemLocale(item));
+    const listen = item.exercise === 'listen' && !muted && LexiSpeech.canSpeak(itemLocale(item));
     const recall = item.exercise === 'listen' && !listen;
     const cloze = item.exercise === 'cloze';
 
     $('questionAsk').textContent = t(cloze ? 'askCloze' : listen ? 'askListen' : recall ? 'askRecall' : 'askChoice');
     $('questionPlay').hidden = !listen;
+    $('btnCantListen').hidden = !listen;
     $('questionPrompt').hidden = listen;
     $('questionFeedback').hidden = true;
     $('btnNext').hidden = true;
@@ -171,10 +174,20 @@ function showQuestion(item) {
     if (listen) speak(item.original_word, item);
 }
 
+/* Bez zvuku sa úloha nepreskočí ani neráta ako chyba, len sa opýta inak.
+   Ďalšie počúvania v tomto učení sa už zmenia samy. */
+function cantListen() {
+    if (answered || !items[idx]) return;
+    muted = true;
+    LexiSpeech.cancel();
+    showQuestion(items[idx]);
+}
+
 function chooseOption(i) {
     const item = items[idx];
     if (answered || !item || i < 0 || i >= item.options.length) return;
     answered = true;
+    $('btnCantListen').hidden = true;
     const correct = item.options[i] === item.answer;
 
     document.querySelectorAll('#questionOptions .learn-option').forEach((btn, n) => {
@@ -186,7 +199,7 @@ function chooseOption(i) {
         const gap = $('clozeGap');
         gap.textContent = item.sentence_hidden;
         gap.classList.add('filled');
-        speak(item.sentence_before + item.sentence_hidden + item.sentence_after, item);
+        if (!muted) speak(item.sentence_before + item.sentence_hidden + item.sentence_after, item);
     }
     // Po odpovedi vždy obe strany slova: to je chvíľa, keď si ho človek zapamätá.
     // Pred nimi krátka pochvala, aby správna odpoveď nebola len zmena farby.
@@ -331,6 +344,7 @@ $('btnKnow').addEventListener('click', () => answerCard(true));
 $('btnDont').addEventListener('click', () => answerCard(false));
 $('btnNext').addEventListener('click', nextItem);
 $('questionPlay').addEventListener('click', () => speak(items[idx].original_word, items[idx]));
+$('btnCantListen').addEventListener('click', cantListen);
 
 document.addEventListener('keydown', e => {
     const item = items[idx];

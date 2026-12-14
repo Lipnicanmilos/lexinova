@@ -87,6 +87,11 @@ body { font-family: var(--font-body); background: var(--bg); color: var(--text);
 /* Zlá odpoveď ostane zatlačená, správna vyskočí k čitateľovi. */
 .learn-option.wrong { border-color: var(--dont); background: var(--dont-soft); color: var(--dont-ink); transform: translateY(3px); box-shadow: 0 1px 0 var(--dont); }
 .learn-feedback { color: var(--muted); font-size: .95rem; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: .15rem; }
+.learn-cant {
+  align-self: center; min-height: 44px; padding: .4rem 1rem; border: none; background: none; cursor: pointer;
+  color: var(--text); font-family: inherit; font-size: .95rem; font-weight: 500;
+  text-decoration: underline; text-underline-offset: 3px;
+}
 /* Štítok, nie holý text: zelená ani červená nemajú na tyrkysovej dosť kontrastu. */
 .learn-verdict {
   align-self: flex-start; padding: .2rem .75rem; border-radius: 999px;

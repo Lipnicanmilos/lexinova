@@ -501,6 +501,18 @@ def test_learning_answers_cannot_be_lost():
     assert "queueTestResults" in script               # výpadok siete
 
 
+def test_listening_can_be_turned_down(client):
+    """V autobuse bez slúchadiel sa úloha na počúvanie musí dať urobiť aj bez zvuku."""
+    import io
+
+    _login(client, "srs-cant-listen@example.com")
+    script = io.open("app/static/js/page-learn.js", encoding="utf-8").read()
+    for source in (client.get("/ucenie").text + script, client.get("/demo").text):
+        assert 'id="btnCantListen"' in source
+        assert "Teraz nemôžem počúvať" in source
+        assert "$('btnCantListen').addEventListener('click', cantListen)" in source
+
+
 def test_new_words_get_a_place_even_behind_a_long_queue(client, db_factory):
     """Nová sada čakala za stovkami starých slov celé týždne."""
     email = "srs-new-share@example.com"
