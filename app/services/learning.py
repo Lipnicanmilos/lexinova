@@ -24,7 +24,7 @@ from app.models.user import User
 from app.models.word import KnowledgeLevel, Word
 from app.models.word_progress import WordProgress
 from app.services.class_access import shared_category_ids
-from app.services.cloze import ClozePools, build_task, is_phrase, pick_options
+from app.services.cloze import BLANK_OPTIONS, ClozePools, build_task, is_phrase, pick_options
 from app.services.limits import unlocked_own_category_ids
 from app.utils import utcnow
 
@@ -222,13 +222,15 @@ class CategoryPools:
         """Preklady rovnakého druhu: pri fráze frázy, pri slove slová —
         jedna veta medzi slovami by sa dala uhádnuť na prvý pohľad."""
         own = self.phrase_translations if is_phrase(headword) else self.plain_translations
-        return own or (self.plain_translations + self.phrase_translations)
+        # Jediná fráza v sade by inak nemala z čoho vyberať.
+        return own if len(own) >= BLANK_OPTIONS else self.plain_translations + self.phrase_translations
 
     def headwords_like(self, headword: str) -> list:
         if is_phrase(headword):
             phrases = [w for w in self.cloze.headwords if is_phrase(w)]
-            return phrases or self.cloze.headwords
-        return self.cloze.plain or self.cloze.headwords
+            return phrases if len(phrases) >= BLANK_OPTIONS else self.cloze.headwords
+        plain = self.cloze.plain
+        return plain if len(plain) >= BLANK_OPTIONS else self.cloze.headwords
 
 
 def pools_from_pairs(pairs: list) -> CategoryPools:

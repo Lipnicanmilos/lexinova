@@ -5,6 +5,7 @@ let packLanguage = null;
 const PACK_LANGUAGES = {
     en: { sk: 'Angličtina', en: 'English' },
     de: { sk: 'Nemčina', en: 'German' },
+    es: { sk: 'Španielčina', en: 'Spanish' },
 };
 
 function packsLabel(n) {

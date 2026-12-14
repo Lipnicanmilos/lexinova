@@ -36,10 +36,10 @@ _PHRASE_GAP_MIN_LENGTH = 4
 _WORD_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")
 
 
-# Nemecký člen a „sich" k heslu patria, ale samy sa nevynechávajú: vo vete by
-# medzera padla na „die" namiesto podstatného mena. Len pred ďalším slovom,
-# anglické „to die" ostáva celé.
-_LEADING_PARTICLE_RE = re.compile(r"^(?:der|die|das|sich)\s+(?=\S)", re.IGNORECASE)
+# Nemecký a španielsky člen a „sich" k heslu patria, ale samy sa nevynechávajú:
+# vo vete by medzera padla na „die" namiesto podstatného mena. Len pred ďalším
+# slovom, anglické „to die" ostáva celé.
+_LEADING_PARTICLE_RE = re.compile(r"^(?:der|die|das|sich|el|la|los|las)\s+(?=\S)", re.IGNORECASE)
 
 
 @dataclass
@@ -58,8 +58,14 @@ def phrase_words(text: str) -> list:
 
 
 def is_phrase(headword: str) -> bool:
-    bare = _LEADING_PARTICLE_RE.sub("", (headword or "").strip())
-    return len(phrase_words(bare)) >= PHRASE_MIN_WORDS
+    """Člen sa nepočíta a po ňom ani „de": „la tarjeta de embarque" je jeden
+    pojem, nie fráza."""
+    text = (headword or "").strip()
+    bare = _LEADING_PARTICLE_RE.sub("", text)
+    words = phrase_words(bare)
+    if bare != text:
+        words = [w for w in words if w.lower() != "de"]
+    return len(words) >= PHRASE_MIN_WORDS
 
 
 def _gap_matches(phrase: str) -> list:
@@ -107,7 +113,7 @@ def _candidates(headword: str) -> list[str]:
     „travel". Zátvorky („go (went, gone)") sa zahadzujú celé.
     """
     cleaned = re.sub(r"\([^)]*\)", " ", headword or "")
-    cleaned = " ".join(cleaned.split()).strip(" .,;:!?")
+    cleaned = " ".join(cleaned.split()).strip(" .,;:!?¡¿")
     if not cleaned:
         return []
     bare = _LEADING_PARTICLE_RE.sub("", cleaned)

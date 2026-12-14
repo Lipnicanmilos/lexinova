@@ -1,8 +1,8 @@
 """Hotové balíčky slovíčok, ktoré si človek zapne jedným klikom.
 
 Anglické balíčky sú tie isté témy ako verejné stránky `/slovicka/…`
-(services/seo_topics.py), aby sa slová neudržiavali dvakrát. Nemecké majú
-vlastné slová v services/pack_words_de.py.
+(services/seo_topics.py), aby sa slová neudržiavali dvakrát. Nemecké a španielske
+majú vlastné slová v services/pack_words_de.py a pack_words_es.py.
 
 Balíček je spoločná sada, rovnako ako sada triedy: slová patria účtu appky,
 pokrok každého človeka je vo `word_progress`. Nepočíta sa do limitu sád.
@@ -22,6 +22,7 @@ from app.models.pack import Pack, UserPack
 from app.models.user import User
 from app.models.word import Word, clean_example
 from app.services.pack_words_de import WORDS as GERMAN_WORDS
+from app.services.pack_words_es import WORDS as SPANISH_WORDS
 from app.services.seo_topics import get_topic
 
 OWNER_NAME = "LexiNova balíčky"
@@ -83,17 +84,27 @@ def _english_pack(slug: str, name: str, icon: str) -> PackDef:
     return PackDef(key=f"en-{slug}", name=name, icon=icon, words=words, topic=slug)
 
 
-def _german_pack(slug: str, name: str, icon: str) -> PackDef:
-    return PackDef(
-        key=f"de-{slug}", name=name, icon=icon, words=GERMAN_WORDS[slug],
-        language_from="de", set_name=f"{name} – nemčina",
-    )
+def _maker(language: str, label: str, words: dict):
+    """Balíčky jazyka, ktorý má vlastný zoznam slov. Názov sady nesie aj jazyk."""
+    def make(slug: str, name: str, icon: str) -> PackDef:
+        return PackDef(
+            key=f"{language}-{slug}", name=name, icon=icon, words=words[slug],
+            language_from=language, set_name=f"{name} – {label}",
+        )
+    return make
+
+
+_LANGUAGES = [
+    ("en", _english_pack),
+    ("de", _maker("de", "nemčina", GERMAN_WORDS)),
+    ("es", _maker("es", "španielčina", SPANISH_WORDS)),
+]
 
 
 # (jazyk, id, po slovensky, po anglicky, balíčky)
 GROUPS = [
     (language, group_id, name_sk, name_en, [make(*topic) for topic in topics])
-    for language, make in (("en", _english_pack), ("de", _german_pack))
+    for language, make in _LANGUAGES
     for group_id, name_sk, name_en, topics in _TOPIC_GROUPS
 ]
 PACKS = {pack.key: pack for *_, packs in GROUPS for pack in packs}
