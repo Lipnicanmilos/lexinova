@@ -2,14 +2,15 @@
 
 Používateľ si nevyberá sadu, skupinu slov ani režim. Server vezme, čo je na rade
 (naprieč sadami, so zámkom free účtu), a ku každému slovu zvolí úlohu podľa toho,
-ako dobre ho už vie: nové slovo sa ukáže na kartičke, potom sa z neho stáva výber
-významu, dopĺňanie do vety a počúvanie.
+ako dobre ho už vie: nové slovo sa ukáže na kartičke, potom sa spoznáva medzi
+možnosťami alebo sluchom a nakoniec dopĺňa do vety. Úlohy sa v učení striedajú.
 
 Slová z vlastných sád majú pokrok na `words`, slová zo sád tried na
 `word_progress` (patria učiteľovi). Obidve cesty sa tu spájajú do `Entry`.
 Nad vzdialenou databázou platíme za počet dotazov, preto ani jeden nie je v cykle.
 """
 import random
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Optional
@@ -262,23 +263,27 @@ def load_pools(db: Session, category_ids: set) -> dict:
     return {category_id: pools_from_pairs(pairs) for category_id, pairs in grouped.items()}
 
 
-def pick_exercise(box: int, can_choose: bool, can_cloze: bool, rng=random) -> str:
-    """Čím lepšie slovo vieš, tým ťažšia úloha.
+def exercises_for(box: int, can_choose: bool, can_cloze: bool) -> list:
+    """Úlohy, ktoré sa na slovo hodia, od najvhodnejšej.
 
-    Nové slovo treba najprv uvidieť, až potom ho spoznať medzi možnosťami,
-    použiť vo vete a nakoniec spoznať sluchom. Keď v sade niet z čoho skladať
-    možnosti, ostáva kartička.
+    Nové slovo treba najprv uvidieť, až potom ho spoznať medzi možnosťami alebo
+    sluchom. Použiť ho vo vete príde na rad, keď ho človek už trochu vie. Keď
+    v sade niet z čoho skladať možnosti, ostáva kartička.
     """
     if box <= 0 or not can_choose:
-        return CARD
+        return [CARD]
     if box == 1:
-        return CHOICE
+        return [CHOICE, LISTEN]
     if box == 2:
-        return CLOZE if can_cloze else CHOICE
-    return rng.choice([LISTEN, CLOZE] if can_cloze else [LISTEN, CHOICE])
+        return [CLOZE, CHOICE, LISTEN] if can_cloze else [CHOICE, LISTEN]
+    return [LISTEN, CLOZE] if can_cloze else [LISTEN, CHOICE]
 
 
-def build_item(entry: Entry, pools: Optional[CategoryPools], rng=random) -> dict:
+def build_item(
+    entry: Entry, pools: Optional[CategoryPools], rng=random, used: Optional[Counter] = None
+) -> dict:
+    """Slovo s úlohou. `used` počíta typy úloh v jednom učení: vyberie sa ten,
+    ktorý v ňom zatiaľ bol najmenej. Bez neho je to najvhodnejšia úloha."""
     word = entry.word
     item = {
         "id": word.id,
@@ -299,7 +304,11 @@ def build_item(entry: Entry, pools: Optional[CategoryPools], rng=random) -> dict
         word.original_word, word.translation, word.example_sentence, word.example_translation,
         pools.cloze, rng,
     )
-    exercise = pick_exercise(entry.box, bool(choice_options and listen_options), bool(task), rng)
+    options = exercises_for(entry.box, bool(choice_options and listen_options), bool(task))
+    exercise = options[0]
+    if used is not None:
+        exercise = min(options, key=lambda kind: used[kind])
+        used[exercise] += 1
     item["exercise"] = exercise
     if exercise == CHOICE:
         item.update(options=choice_options, answer=word.translation)
@@ -314,10 +323,29 @@ def build_item(entry: Entry, pools: Optional[CategoryPools], rng=random) -> dict
     return item
 
 
+def mix_exercises(items: list, rng=random) -> list:
+    """Náhodné poradie, v ktorom sa rovnaké úlohy nehromadia za sebou.
+
+    Vždy príde na rad typ, ktorého ostáva najviac, okrem toho posledného."""
+    groups: dict = {}
+    for item in rng.sample(items, len(items)):
+        groups.setdefault(item["exercise"], []).append(item)
+    mixed: list = []
+    while groups:
+        last = mixed[-1]["exercise"] if mixed else None
+        kinds = [kind for kind in groups if kind != last] or list(groups)
+        kind = max(kinds, key=lambda k: len(groups[k]))
+        mixed.append(groups[kind].pop())
+        if not groups[kind]:
+            del groups[kind]
+    return mixed
+
+
 def build_session(
     db: Session, user: User, category_id: Optional[int] = None, extra: bool = False, rng=random
 ) -> list:
-    """Hotové úlohy na jedno učenie, v premiešanom poradí.
+    """Hotové úlohy na jedno učenie, v premiešanom poradí a čo najpestrejšie:
+    slová bývajú na rovnakej priehradke, samé rovnaké úlohy by unudili.
 
     Sada otvorená zo stránky sady sa dá učiť vždy: keď v nej nič nie je na rade,
     prejde sa do učenia navyše. Obrazovka Dnes tak nerobí — tam prázdna dávka
@@ -328,9 +356,12 @@ def build_session(
     if not entries and category_id:
         entries = select_entries(db, user, scope, extra=True)
     pools = load_pools(db, {e.word.category_id for e in entries})
-    items = [build_item(e, pools.get(e.word.category_id), rng) for e in entries]
-    rng.shuffle(items)
-    return items
+    # Druhá priehradka má najširší výber, preto ide posledná a vyrovná zvyšok.
+    rng.shuffle(entries)
+    entries.sort(key=lambda e: e.box == 2)
+    used: Counter = Counter()
+    items = [build_item(e, pools.get(e.word.category_id), rng, used) for e in entries]
+    return mix_exercises(items, rng)
 
 
 def build_feed(db: Session, user: User, category_id: Optional[int] = None, rng=random) -> list:

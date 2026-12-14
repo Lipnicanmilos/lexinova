@@ -15,7 +15,7 @@ from app.models.school_class import ClassCategory, ClassMember, SchoolClass
 from app.models.user import User
 from app.models.word import KnowledgeLevel, Word
 from app.models.word_progress import WordProgress
-from app.services.learning import CARD, CHOICE, CLOZE, LISTEN, NEW_PER_SESSION, SESSION_SIZE, pick_exercise
+from app.services.learning import CARD, CHOICE, CLOZE, LISTEN, NEW_PER_SESSION, SESSION_SIZE, exercises_for
 from app.services.limits import CATEGORY_LIMIT_FREE
 from app.services.srs import BOX_INTERVAL_DAYS, MAX_BOX, apply_answer, apply_manual_level
 from app.utils import utcnow
@@ -360,17 +360,43 @@ def test_query_count_does_not_grow_with_the_session(client, db_factory):
 # ── úlohy ──
 
 @pytest.mark.parametrize("box, can_choose, can_cloze, expected", [
-    (0, True, True, {CARD}),
-    (1, True, True, {CHOICE}),
-    (2, True, True, {CLOZE}),
-    (2, True, False, {CHOICE}),
-    (3, True, True, {LISTEN, CLOZE}),
-    (5, True, False, {LISTEN, CHOICE}),
-    (3, False, False, {CARD}),
+    (0, True, True, [CARD]),
+    (1, True, True, [CHOICE, LISTEN]),       # veta je na čerstvé slovo priskoro
+    (2, True, True, [CLOZE, CHOICE, LISTEN]),
+    (2, True, False, [CHOICE, LISTEN]),
+    (3, True, True, [LISTEN, CLOZE]),
+    (5, True, False, [LISTEN, CHOICE]),
+    (3, False, False, [CARD]),
 ])
 def test_exercise_gets_harder_with_the_box(box, can_choose, can_cloze, expected):
-    rng = random.Random(1)
-    assert {pick_exercise(box, can_choose, can_cloze, rng) for _ in range(30)} == expected
+    assert exercises_for(box, can_choose, can_cloze) == expected
+
+
+@pytest.mark.parametrize("box, kinds", [
+    (1, {CHOICE, LISTEN}), (2, {CHOICE, LISTEN, CLOZE}), (3, {LISTEN, CLOZE}),
+])
+def test_words_on_the_same_level_get_different_exercises(client, db_factory, box, kinds):
+    """Učenie malo dvanásť rovnakých úloh, lebo slová bývajú na jednej priehradke."""
+    email = f"srs-mix{box}@example.com"
+    _login(client, email)
+    nouns = ["dog", "cat", "cow", "horse", "goat", "duck", "sheep", "mouse", "frog", "bear", "wolf", "fox"]
+    db = db_factory()
+    try:
+        _set(db, _user(db, email).id, words=[
+            (noun, f"zviera{i}", {
+                "box": box, "due_at": utcnow() - timedelta(days=1),
+                "example_sentence": f"I can see a {noun} here.", "example_translation": f"Veta {i}.",
+            })
+            for i, noun in enumerate(nouns)
+        ])
+    finally:
+        db.close()
+
+    exercises = [item["exercise"] for item in _session(client)]
+    assert len(exercises) == SESSION_SIZE
+    assert set(exercises) == kinds
+    assert max(exercises.count(kind) for kind in kinds) <= SESSION_SIZE // 2
+    assert all(a != b for a, b in zip(exercises, exercises[1:])), exercises
 
 
 def test_choice_offers_translations_and_contains_the_answer(client, db_factory):
@@ -417,8 +443,9 @@ def test_phrases_get_a_gap_inside_the_phrase(client, db_factory):
 
     items = _session(client)
     assert len(items) == len(phrases)
-    for item in items:
-        assert item["exercise"] == CLOZE
+    gaps = [item for item in items if item["exercise"] == CLOZE]
+    assert gaps, "dopĺňanie sa strieda s inými úlohami, ale nesmie chýbať"
+    for item in gaps:
         assert item["answer"] in item["options"]
         assert item["sentence_before"] + item["sentence_hidden"] + item["sentence_after"] == item["original_word"]
 
