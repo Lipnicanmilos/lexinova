@@ -232,8 +232,21 @@ function markKnown(card) {
 
     setTimeout(() => {
         feed.scrollTo({ top: card.nextElementSibling.offsetTop, behavior: reducedMotion ? 'auto' : 'smooth' });
-        setTimeout(() => removeCard(card), reducedMotion ? 0 : 500);
+        removeAfterScroll(card);
     }, 480);
+}
+
+/* Maže sa, až keď posun dobehne a ďalšie slovo stojí na mieste. Pevný čas na
+   pomalom telefóne nestačil: karta zmizla uprostred posunu a slovo sa preskočilo.
+   Keď človek medzitým posúva sám, po dvoch sekundách sa karta zmaže aj tak. */
+function removeAfterScroll(card) {
+    const started = performance.now();
+    (function check() {
+        const past = feed.scrollTop - (card.offsetTop + card.offsetHeight);
+        const resting = past > -2 && Math.abs(past % feed.clientHeight) < 2;
+        if (resting || performance.now() - started > 2000) removeCard(card);
+        else setTimeout(check, 50);
+    })();
 }
 
 /* Karta nad obrazovkou by po zmazaní posunula všetko o jej výšku nahor. Poloha sa
