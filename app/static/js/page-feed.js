@@ -64,8 +64,8 @@ function buildCard(item, i) {
     const length = item.original_word.length;
     const longest = longestWordLength(item.original_word);
     const size = length > LONGER_WORD || longest > 16 ? ' longer' : length > LONG_WORD || longest > 10 ? ' long' : '';
-    const word = el('div', `feed-word${size}`, item.original_word);
-    word.lang = item.language_from || 'en';
+    const word = el('div', `feed-word${size}`);
+    LexiSpeech.showWord(word, item.original_word, item.language_from || 'en');
     face.append(word);
     if (item.example_sentence) face.append(el('div', 'feed-sentence', item.example_sentence));
 

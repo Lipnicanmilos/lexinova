@@ -102,11 +102,11 @@ function showItem() {
 
 /* ── KARTIČKA ── */
 function showCard(item) {
-    $('cardWord').textContent = item.original_word;
+    LexiSpeech.showWord($('cardWord'), item.original_word, item.language_from);
     $('cardWord').classList.toggle('long', longestWordLength(item.original_word) >= 14);
     $('cardTranslation').textContent = item.translation;
     $('cardExample').textContent = item.example_sentence || '';
-    $('cardWord').lang = $('cardExample').lang = item.language_from;
+    $('cardExample').lang = item.language_from;
     $('cardExampleTr').textContent = item.example_translation || '';
     $('cardBack').hidden = true;
     $('cardHint').hidden = false;
@@ -142,7 +142,7 @@ function showQuestion(item) {
 
     const main = $('promptMain');
     // Jazyk textu rozhoduje, akým písmom sa nakreslia znaky (čínske, nie japonské).
-    main.lang = recall ? item.language_to : item.language_from;
+    main.lang = item.language_from;
     $('questionOptions').lang = item.exercise === 'choice' ? item.language_to : item.language_from;
     if (cloze) {
         const gap = document.createElement('span');
@@ -151,7 +151,8 @@ function showQuestion(item) {
         main.replaceChildren(document.createTextNode(item.sentence_before || ''), gap,
                              document.createTextNode(item.sentence_after || ''));
     } else {
-        main.textContent = recall ? item.translation : item.original_word;
+        LexiSpeech.showWord(main, recall ? item.translation : item.original_word,
+                            recall ? item.language_to : item.language_from);
     }
     // Bez prekladu vety by do nej často pasovalo viac možností, preto aspoň
     // význam hľadaného slova (balíčky preklad viet nemajú).

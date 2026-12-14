@@ -88,14 +88,18 @@
             try { return (global.localStorage.getItem('preferredLang') || 'en') === 'sk'; }
             catch (e) { return false; }
         })();
+        var name = lang;
+        try { name = new Intl.DisplayNames([sk ? 'sk' : 'en'], { type: 'language' }).of(lang.split('-')[0]) || lang; } catch (e) {}
         var text = sk
-            ? 'Pre jazyk ' + lang + ' nie je v zariadení nainštalovaný hlas — čítanie nemusí znieť správne.'
-            : 'No voice for ' + lang + ' is installed on this device — playback may sound wrong.';
+            ? 'Pre jazyk ' + name + ' nie je v zariadení nainštalovaný hlas — čítanie nemusí znieť správne.'
+            : 'No voice for ' + name + ' is installed on this device — playback may sound wrong.';
 
         var box = global.document.createElement('div');
         box.setAttribute('role', 'status');
         box.style.cssText = [
-            'position:fixed', 'left:50%', 'bottom:1.25rem', 'transform:translateX(-50%)',
+            // Hore a bez klikania: dole by zakrylo tlačidlo Ďalej.
+            'position:fixed', 'left:50%', 'top:4rem', 'transform:translateX(-50%)', 'pointer-events:none',
+            'width:max-content',
             'z-index:2000', 'max-width:min(90vw,26rem)', 'padding:.75rem 1rem',
             'border-radius:14px', 'font-size:.85rem', 'line-height:1.45', 'font-weight:600',
             'text-align:center', 'box-shadow:0 8px 28px rgba(15,23,42,.25)',
@@ -111,6 +115,19 @@
        slovo prečítalo dvakrát, druhý raz po písmenách. */
     function withoutReading(text, lang) {
         return /^zh\b/i.test(lang || '') ? String(text).replace(/\s*\([^)]*\)/g, '') : text;
+    }
+
+    /* Slovo na veľkej kartičke: pinyin ide menším písmom pod znaky. Text prvku
+       ostáva celý, číta sa z neho aj nahlas. */
+    function showWord(el, text, lang) {
+        el.lang = lang || '';
+        el.textContent = text || '';
+        var parts = /^zh\b/i.test(lang || '') && /^([^(]+)(\s\([^)]*\))$/.exec(text || '');
+        if (!parts) return;
+        var reading = global.document.createElement('small');
+        reading.className = 'word-reading';
+        reading.textContent = parts[2];
+        el.replaceChildren(parts[1], reading);
     }
 
     function buildUtterance(text, lang, rate) {
@@ -171,6 +188,7 @@
         pickVoice: pickVoice,
         hasVoiceFor: hasVoiceFor,
         canSpeak: canSpeak,
+        showWord: showWord,
         getRate: getRate,
         speak: speak,
         speakAsync: speakAsync,

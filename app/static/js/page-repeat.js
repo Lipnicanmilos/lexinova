@@ -201,7 +201,7 @@ let words = [], currentIndex = 0, isFlipped = false;
         const w = words[currentIndex];
         const card = document.getElementById('flashcard');
         card.classList.remove('flipped'); isFlipped = false;
-        document.getElementById('cardContent').textContent = w.original_word;
+        LexiSpeech.showWord(document.getElementById('cardContent'), w.original_word, w.language_from);
         document.getElementById('cardLabel').textContent   = cardLabel('word');
         updateNavigationButtons();
     }
@@ -211,7 +211,7 @@ let words = [], currentIndex = 0, isFlipped = false;
         const card = document.getElementById('flashcard');
         if (!isFlipped) {
             card.classList.add('flipped');
-            document.getElementById('cardContent').textContent = words[currentIndex].translation;
+            LexiSpeech.showWord(document.getElementById('cardContent'), words[currentIndex].translation, words[currentIndex].language_to);
             document.getElementById('cardLabel').textContent   = cardLabel('translation');
         }
         isFlipped = !isFlipped;
@@ -387,11 +387,11 @@ let words = [], currentIndex = 0, isFlipped = false;
         const card = document.getElementById('flashcard');
         if (step.isOriginal) {
             card.classList.remove('flipped'); isFlipped = false;
-            document.getElementById('cardContent').textContent = w.original_word;
+            LexiSpeech.showWord(document.getElementById('cardContent'), w.original_word, w.language_from);
             document.getElementById('cardLabel').textContent   = cardLabel('word');
         } else {
             card.classList.add('flipped'); isFlipped = true;
-            document.getElementById('cardContent').textContent = w.translation;
+            LexiSpeech.showWord(document.getElementById('cardContent'), w.translation, w.language_to);
             document.getElementById('cardLabel').textContent   = cardLabel('translation');
         }
     }

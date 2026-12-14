@@ -417,9 +417,9 @@ function showCard() {
     const isRev = direction === 'translation_to_original';
 
     document.getElementById('wordLang').textContent  = w.language_from;
-    document.getElementById('wordText').textContent  = w.original_word;
+    LexiSpeech.showWord(document.getElementById('wordText'), w.original_word, w.language_from);
     document.getElementById('transLang').textContent = w.language_to;
-    document.getElementById('transText').textContent = w.translation;
+    LexiSpeech.showWord(document.getElementById('transText'), w.translation, w.language_to);
     // Veta je vždy v jazyku slova, takže v opačnom smere patrí k tomu, čo je
     // na kartičke ako preklad. Slová bez vety blok vôbec neukážu.
     exampleLang = isRev ? w.language_to : w.language_from;

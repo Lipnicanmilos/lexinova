@@ -140,6 +140,8 @@ body {
 img, svg, video { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 input, button, textarea, select { font: inherit; color: inherit; }
+/* pinyin pod čínskymi znakmi (LexiSpeech.showWord) */
+.word-reading { display: block; font-size: .55em; font-weight: 500; line-height: 1.35; letter-spacing: 0; }
 h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
 h1 { font-size: clamp(2.3rem, 5vw, 3.6rem); letter-spacing: -.03em; }
 :focus-visible { outline: 2px solid var(--primary-ink); outline-offset: 3px; border-radius: 4px; }
