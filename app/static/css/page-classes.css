@@ -73,6 +73,36 @@
         }
         .section-title { font-family: var(--font-display); font-size: var(--fs-section); font-weight: 700; letter-spacing: -.01em; margin-bottom: .8rem; }
         .table-wrap { overflow-x: auto; }
+        .row-tools { text-align: right; white-space: nowrap; }
+
+        .hard-words { list-style: none; columns: 2; column-gap: 2rem; }
+        .hard-words li {
+            display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+            break-inside: avoid; padding: .5rem 0; border-bottom: 1px solid var(--border); font-size: .92rem;
+        }
+        .hard-text { min-width: 0; overflow-wrap: anywhere; }
+        .hard-text small { display: block; font-size: .74rem; }
+        .hard-count { flex: none; font-size: .8rem; font-weight: 700; color: var(--dont-ink); }
+
+        /* Na telefóne je každý žiak karta: tabuľka pretekala doprava a riadky
+           s viacerými sadami boli vysoké cez pol obrazovky. */
+        @media (max-width: 640px) {
+            .hard-words { columns: 1; }
+            .stack-table, .stack-table tbody { display: block; }
+            .stack-table thead { display: none; }
+            .stack-table tr { display: block; padding: .75rem 0; border-bottom: 1px solid var(--border); }
+            .stack-table tr:last-child { border-bottom: 0; }
+            .stack-table td {
+                display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+                padding: .2rem 0; border: 0;
+            }
+            .stack-table td:first-child { font-size: 1rem; }
+            .stack-table td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: .82rem; flex: none; }
+            .stack-table td.mastery { flex-wrap: wrap; justify-content: flex-start; gap: .3rem; }
+            .stack-table td.mastery::before { flex-basis: 100%; }
+            .stack-table .mastery-chip { margin: 0; }
+            .stack-table .row-tools { justify-content: flex-start; gap: .5rem; padding-top: .5rem; }
+        }
         .toast {
             /* Posun o celú výšku + odstup od spodku: pri 120 % trčal vrch
                skrytej hlášky 15 px nad spodný okraj okna. */

@@ -13,7 +13,7 @@ import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
@@ -21,12 +21,13 @@ from app.models.category import Category
 from app.models.school_class import ClassCategory, ClassMember, SchoolClass
 from app.models.test_session import TestSession
 from app.models.user import User
-from app.models.word import Word
+from app.models.word import KnowledgeLevel, Word
 from app.models.word_progress import WordProgress
 from app.routers.auth import _TIMING_DUMMY_HASH, password_strength_error
 from app.schemas.school_class import (
     ClassAssignCategory,
     ClassCreate,
+    ClassHardWord,
     ClassJoin,
     ClassJoinNew,
     ClassLogin,
@@ -51,6 +52,8 @@ router = APIRouter(prefix="/api/v1/classes", tags=["classes"])
 # ale kratší kód: deti ho píšu ručne. 31^6 ≈ 887 mil. kombinácií.
 JOIN_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 JOIN_CODE_LENGTH = 6
+# Koľko slov ukáže prehľad ako „Čo triede nejde".
+HARD_WORDS_LIMIT = 10
 SITE_URL = os.getenv("SITE_URL", "https://lexinova.fun").rstrip("/")
 
 NICKNAME_MIN = 2
@@ -404,6 +407,35 @@ async def unassign_category(
     return JSONResponse({"message": "Sada bola odobraná triede."})
 
 
+def _hard_words(db: Session, category_ids: list, user_ids: list) -> list:
+    """Slová, v ktorých žiaci chybujú najčastejšie.
+
+    Slovo, ktoré už vedia všetci, čo ho skúšali, vypadne: staré chyby by tam
+    inak viseli navždy a učiteľ by opakoval, čo už netreba."""
+    if not category_ids or not user_ids:
+        return []
+    answers = func.sum(WordProgress.times_tested)
+    wrong = func.sum(WordProgress.times_tested - WordProgress.times_correct)
+    still_unknown = func.sum(case((WordProgress.knowledge_level != KnowledgeLevel.KNOW, 1), else_=0))
+    rows = (
+        db.query(Word.original_word, Word.translation, Category.name, answers, wrong)
+        .join(WordProgress, WordProgress.word_id == Word.id)
+        .join(Category, Category.id == Word.category_id)
+        .filter(Word.category_id.in_(category_ids), WordProgress.user_id.in_(user_ids))
+        .group_by(Word.id, Word.original_word, Word.translation, Category.name)
+        .having(wrong > 0, still_unknown > 0)
+        # Pri rovnakom počte chýb najprv to, na čo sa odpovedalo menej: chybovosť je vyššia.
+        .order_by(wrong.desc(), answers, Word.id)
+        .limit(HARD_WORDS_LIMIT)
+        .all()
+    )
+    return [
+        ClassHardWord(original_word=original, translation=translation, category_name=category,
+                      answers=total, wrong=errors)
+        for original, translation, category, total, errors in rows
+    ]
+
+
 @router.get("/{class_id}/overview", response_model=ClassOverviewResponse)
 async def class_overview(
     class_id: int,
@@ -516,6 +548,7 @@ async def class_overview(
             for c in assigned
         ],
         members=members,
+        hard_words=_hard_words(db, assigned_ids, member_user_ids),
     )
 
 

@@ -329,3 +329,50 @@ def test_class_overview(client, db_factory):
     mastery = member["mastery"][str(cat["id"])]
     assert mastery["know"] == 2
     assert mastery["dont_know"] == 1
+
+
+def _answer(client, word_id, *results):
+    for correct in results:
+        res = client.post("/api/v1/words/test/submit", json=[{"word_id": word_id, "is_correct": correct}])
+        assert res.status_code == 200
+
+
+def test_overview_lists_words_the_class_gets_wrong(client, db_factory):
+    """Stránka pre učiteľov to sľubovala, prehľad ukazoval len percentá za sady."""
+    email = "ucitelHard@example.com"
+    _, cls, cat = _class_with_set(client, db_factory, email)
+    db = db_factory()
+    try:
+        first, second, third = [
+            (w.id, w.original_word) for w in
+            db.query(Word).filter(Word.category_id == cat["id"]).order_by(Word.id)
+        ]
+    finally:
+        db.close()
+    _logout(client)
+
+    _join_as_pseudo(client, cls, nickname="Ela")
+    _answer(client, first[0], False)
+    _answer(client, second[0], False, False)
+    _answer(client, third[0], False, False, False, True)   # už ho vie
+    _logout(client)
+    _join_as_pseudo(client, cls, nickname="Ivo")
+    _answer(client, first[0], True)
+    _answer(client, second[0], False)
+    _logout(client)
+
+    client.post("/api/v1/login", json={"email": email, "password": "Abcdef12"})
+    hard = client.get(f"/api/v1/classes/{cls['id']}/overview").json()["hard_words"]
+
+    assert [(w["original_word"], w["wrong"], w["answers"]) for w in hard] == [
+        (second[1], 3, 3),
+        (first[1], 1, 2),
+    ]
+    assert hard[0]["category_name"] == cat["name"]
+    # Súčet za triedu, bez mien.
+    assert "nickname" not in str(hard) and "Ela" not in str(hard)
+
+
+def test_overview_without_students_has_no_hard_words(client, db_factory):
+    _, cls, _ = _class_with_set(client, db_factory, "ucitelEmpty@example.com")
+    assert client.get(f"/api/v1/classes/{cls['id']}/overview").json()["hard_words"] == []

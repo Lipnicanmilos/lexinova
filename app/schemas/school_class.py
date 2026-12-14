@@ -90,8 +90,18 @@ class ClassOverviewCategory(BaseModel):
     total_words: int = 0
 
 
+class ClassHardWord(BaseModel):
+    """Slovo, v ktorom trieda chybuje. Súčet za všetkých, bez mien žiakov."""
+    original_word: str
+    translation: str
+    category_name: str
+    answers: int
+    wrong: int
+
+
 class ClassOverviewResponse(BaseModel):
     class_id: int
     class_name: str
     categories: List[ClassOverviewCategory] = []
     members: List[ClassOverviewMember] = []
+    hard_words: List[ClassHardWord] = []

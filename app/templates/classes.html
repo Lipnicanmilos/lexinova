@@ -71,11 +71,42 @@
             <p class="muted" id="noSetsNote" style="display:none; font-size:.85rem;"
                data-en="You have no own sets yet — create one on the dashboard."
                data-sk="Nemáš zatiaľ vlastné sady — vytvor si ich v záložke Sady.">Nemáš zatiaľ vlastné sady.</p>
+        </div>
 
-            <div class="section-title" style="font-size:.9rem; margin-top:1.4rem;"
-                 data-en="Students" data-sk="Žiaci">Žiaci</div>
+        <!-- Súčet za triedu, bez mien: učiteľ vidí, čo treba zopakovať na hodine. -->
+        <div class="card" id="hardCard" style="display:none;">
+            <div class="section-title" data-en="What the class struggles with" data-sk="Čo triede nejde">Čo triede nejde</div>
+            <ol class="hard-words" id="hardWords"></ol>
+            <p class="muted" id="hardNote" style="display:none; font-size:.85rem;"
+               data-en="No mistakes yet. Words your students get wrong will show up here."
+               data-sk="Zatiaľ žiadne chyby. Ukážu sa tu slová, v ktorých žiaci chybujú.">Zatiaľ žiadne chyby.</p>
+        </div>
+
+        <div class="card" id="overviewCard">
+            <div class="section-title" data-en="Progress overview" data-sk="Prehľad pokroku">Prehľad pokroku</div>
             <div class="table-wrap">
-                <table id="membersTable">
+                <table id="overviewTable" class="stack-table">
+                    <thead>
+                        <tr>
+                            <th data-en="Student" data-sk="Žiak">Žiak</th>
+                            <th data-en="Last activity" data-sk="Posledná aktivita">Posledná aktivita</th>
+                            <th data-en="Tests" data-sk="Testy">Testy</th>
+                            <th data-en="Success" data-sk="Úspešnosť">Úspešnosť</th>
+                            <th data-en="Mastery per set" data-sk="Zvládnutie sád">Zvládnutie sád</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p class="muted" id="overviewNote" style="display:none; font-size:.85rem; margin-top:.5rem;"></p>
+        </div>
+
+        <!-- Správa účtov je až za pokrokom: používa sa zriedka a pri plnej
+             triede je to najdlhší zoznam na stránke. -->
+        <div class="card" id="membersCard">
+            <div class="section-title" data-en="Student accounts" data-sk="Účty žiakov">Účty žiakov</div>
+            <div class="table-wrap">
+                <table id="membersTable" class="stack-table">
                     <thead>
                         <tr>
                             <th data-en="Nickname" data-sk="Prezývka">Prezývka</th>
@@ -90,25 +121,6 @@
             <p class="muted" id="noMembersNote" style="display:none; font-size:.85rem; margin-top:.5rem;"
                data-en="No students yet — share the class code or link."
                data-sk="Zatiaľ žiadni žiaci — zdieľaj kód alebo odkaz triedy.">Zatiaľ žiadni žiaci.</p>
-        </div>
-
-        <div class="card" id="overviewCard">
-            <div class="section-title" data-en="Progress overview" data-sk="Prehľad pokroku">Prehľad pokroku</div>
-            <div class="table-wrap">
-                <table id="overviewTable">
-                    <thead>
-                        <tr>
-                            <th data-en="Student" data-sk="Žiak">Žiak</th>
-                            <th data-en="Last activity" data-sk="Posledná aktivita">Posledná aktivita</th>
-                            <th data-en="Tests" data-sk="Testy">Testy</th>
-                            <th data-en="Success" data-sk="Úspešnosť">Úspešnosť</th>
-                            <th data-en="Mastery per set" data-sk="Zvládnutie sád">Zvládnutie sád</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
-            </div>
-            <p class="muted" id="overviewNote" style="display:none; font-size:.85rem; margin-top:.5rem;"></p>
         </div>
     </div>
 </div>

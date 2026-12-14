@@ -43,7 +43,7 @@ Obrazovky učenia (`/ucenie`, `/listovanie`, `/test`, `/repeat`, `/hra`) zálož
 - **Počúvanie** — dedikovaný režim prehrávania podľa úrovne znalosti; ráta sa do série dní a grafu aktivity, ale nie do úspešnosti (pri prehrávaní sa neodpovedá)
 - **Import slovíčok** — hromadné nahrávanie z Excelu/CSV
 - **Zdieľanie sady linkom** — vygeneruj odkaz (`/s/KÓD`), ktokoľvek si sadu skopíruje do svojho účtu (základ učiteľského kanála)
-- **Triedy pre učiteľov** (PLUS) — učiteľ založí triedu, žiaci sa pridajú kódom (`/c/KÓD`) aj bez e-mailu (pseudonymné účty à la Kahoot), sady triedy vidia live a učiteľ má prehľad pokroku žiakov
+- **Triedy pre učiteľov** (PLUS) — učiteľ založí triedu, žiaci sa pridajú kódom (`/c/KÓD`) aj bez e-mailu (pseudonymné účty à la Kahoot), sady triedy vidia live a učiteľ má prehľad pokroku žiakov aj 10 slov, v ktorých trieda chybuje najčastejšie
 - **Štatistiky** — rozloženie znalosti, séria dní, mastery, „Naučené za 7 dní" (z histórie zmien úrovne), panel „Kde ti to nejde" s tromi najslabšími sadami a odkazom rovno do testu; vlastná obrazovka `/statistiky`, odkaz je v Profile
 - **Dark mode + EN/SK** — svetlý/tmavý režim a dvojjazyčné rozhranie; jazyk verejných stránok určuje URL (`/` slovensky, `/en` anglicky) a aplikuje sa už na serveri
 - **Plus verzia** — rozšírené limity kategórií

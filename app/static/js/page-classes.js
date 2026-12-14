@@ -86,6 +86,14 @@ function studentCount(n) {
     return `${n} žiakov`;
 }
 
+function setCount(n) {
+    n = Number(n) || 0;
+    if (currentLang !== 'sk') return `${n} set${n === 1 ? '' : 's'}`;
+    if (n === 1) return '1 sada';
+    if (n >= 2 && n <= 4) return `${n} sady`;
+    return `${n} sád`;
+}
+
 /* Keď je trieda jediná, detail otvoríme rovno — používateľ inak nemá dôvod
    tušiť, že karta je klikacia, a funkcia zostane neobjavená. */
 function autoOpenSingleClass() {
@@ -103,7 +111,7 @@ function renderClasses() {
             </span>
             <div class="class-meta">
                 <span><i class="fa-solid fa-user-group"></i> ${studentCount(c.member_count)}</span>
-                <span><i class="fa-solid fa-folder"></i> ${c.category_count} ${t('sád', 'sets')}</span>
+                <span><i class="fa-solid fa-folder"></i> ${setCount(c.category_count)}</span>
             </div>
             <div class="class-open">
                 ${c.id === selectedClassId
@@ -215,11 +223,11 @@ function renderMembers(members) {
     tbody.innerHTML = members.map(m => `
         <tr>
             <td><b>${escapeHtml(m.nickname)}</b></td>
-            <td>${m.is_pseudonymous
+            <td data-label="${t('Účet', 'Account')}">${m.is_pseudonymous
                 ? `<span class="tag pseudo">${t('žiacky', 'student')}</span>`
                 : `<span class="tag email">e-mail</span>`}</td>
-            <td class="muted">${fmtDate(m.joined_at)}</td>
-            <td style="text-align:right; white-space:nowrap;">
+            <td class="muted" data-label="${t('Pridaný', 'Joined')}">${fmtDate(m.joined_at)}</td>
+            <td class="row-tools">
                 ${m.is_pseudonymous ? `<button class="app-btn quiet sm" onclick="resetMemberPassword(${m.id}, '${escapeHtml(m.nickname).replace(/'/g, "\\'")}')"><i class="fa-solid fa-key"></i> ${t('Reset hesla', 'Reset password')}</button>` : ''}
                 <button class="app-btn danger sm" onclick="removeMember(${m.id}, '${escapeHtml(m.nickname).replace(/'/g, "\\'")}')" title="${t('Odobrať žiaka', 'Remove student')}" aria-label="${t('Odobrať žiaka', 'Remove student')}"><i class="fa-solid fa-user-minus"></i></button>
             </td>
@@ -244,7 +252,27 @@ async function removeMember(memberId, nickname) {
     else toast(detailErr(data, t('Odstránenie zlyhalo.', 'Remove failed.')), false);
 }
 
+function renderHardWords(overview) {
+    const card = document.getElementById('hardCard');
+    // Bez žiakov nie je čo hovoriť o chybách, to povie prehľad nižšie.
+    const show = overview.ok && overview.data.members.length > 0;
+    card.style.display = show ? '' : 'none';
+    if (!show) return;
+    const words = overview.data.hard_words || [];
+    const manySets = overview.data.categories.length > 1;
+    document.getElementById('hardNote').style.display = words.length ? 'none' : '';
+    document.getElementById('hardWords').innerHTML = words.map(w => `
+        <li>
+            <div class="hard-text">
+                <b>${escapeHtml(w.original_word)}</b> <span class="muted">${escapeHtml(w.translation)}</span>
+                ${manySets ? `<small class="muted">${escapeHtml(w.category_name)}</small>` : ''}
+            </div>
+            <span class="hard-count">${t(`zle ${w.wrong} z ${w.answers}`, `${w.wrong} of ${w.answers} wrong`)}</span>
+        </li>`).join('');
+}
+
 function renderOverview(overview) {
+    renderHardWords(overview);
     const tbody = document.querySelector('#overviewTable tbody');
     const note = document.getElementById('overviewNote');
     tbody.innerHTML = '';
@@ -278,10 +306,10 @@ function renderOverview(overview) {
         return `
         <tr>
             <td><b>${escapeHtml(m.nickname)}</b></td>
-            <td class="muted">${fmtDateTime(m.last_activity)}</td>
-            <td>${m.tests_taken}</td>
-            <td>${m.success_rate === null || m.success_rate === undefined ? '—' : m.success_rate + '%'}</td>
-            <td>${chips || '—'}</td>
+            <td class="muted" data-label="${t('Posledná aktivita', 'Last activity')}">${fmtDateTime(m.last_activity)}</td>
+            <td data-label="${t('Testy', 'Tests')}">${m.tests_taken}</td>
+            <td data-label="${t('Úspešnosť', 'Success')}">${m.success_rate === null || m.success_rate === undefined ? '—' : m.success_rate + '%'}</td>
+            <td class="mastery" data-label="${t('Zvládnutie sád', 'Mastery per set')}">${chips || '—'}</td>
         </tr>`;
     }).join('');
 }

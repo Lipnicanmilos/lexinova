@@ -49,6 +49,13 @@ CLASS_NAME = {"sk": "7.B angličtina", "en": "7.B English"}
 CODE = "JAZYK7"
 SETS = {"sk": ["Na letisku", "Jedlo a varenie"], "en": ["At the airport", "Food and cooking"]}
 WORDS_PER_SET = 20
+# Slová v „Čo triede nejde": slovo, preklad, koľkokrát sa naň odpovedalo a zle.
+HARD_WORDS = [
+    ("boarding pass", "palubný lístok", 14, 9),
+    ("luggage", "batožina", 12, 7),
+    ("delayed", "meškajúci", 11, 6),
+    ("aisle", "ulička", 10, 4),
+]
 
 # prezývka, deň pripojenia (september), posledná aktivita (december), testy,
 # správne zo 100 odpovedí, koľko slov vie v prvej a druhej sade
@@ -82,11 +89,12 @@ def seed(lang: str, password: str) -> str:
         db.add(category)
         db.flush()
         db.add(ClassCategory(class_id=school_class.id, category_id=category.id))
-        words = [
-            Word(original_word=f"word {i}", translation=f"slovo {i}",
-                 category_id=category.id, user_id=teacher.id)
-            for i in range(WORDS_PER_SET)
-        ]
+        # Ťažké slová idú na koniec prvej sady: žiaci vedia slová od začiatku.
+        texts = [(f"word {i}", f"slovo {i}") for i in range(WORDS_PER_SET)]
+        if not word_ids:
+            texts[-len(HARD_WORDS):] = [(word, translation) for word, translation, _, _ in HARD_WORDS]
+        words = [Word(original_word=original, translation=translation,
+                      category_id=category.id, user_id=teacher.id) for original, translation in texts]
         db.add_all(words)
         db.flush()
         word_ids.append((category.id, [w.id for w in words]))
@@ -107,6 +115,11 @@ def seed(lang: str, password: str) -> str:
         for (_, ids), count in zip(word_ids, known):
             db.add_all(WordProgress(user_id=student.id, word_id=word_id,
                                     knowledge_level=KnowledgeLevel.KNOW) for word_id in ids[:count])
+    # Odpovede stačí zapísať poslednému žiakovi, prehľad ich sčíta za triedu.
+    hard_ids = word_ids[0][1][-len(HARD_WORDS):]
+    for word_id, (_, _, answers, wrong) in zip(hard_ids, HARD_WORDS):
+        db.add(WordProgress(user_id=student.id, word_id=word_id, times_tested=answers,
+                            times_correct=answers - wrong, knowledge_level=KnowledgeLevel.DONT_KNOW))
     db.commit()
     db.close()
     return email
@@ -134,9 +147,11 @@ def save_webp(page, png: bytes, path: Path) -> None:
 
 
 def shoot(browser, lang: str, email: str, password: str) -> None:
-    # Na telefóne len prvá karta: celý detail by bol vysoký ako štyri obrazovky.
-    for name, width, selector in (("", 900, "#classDetail"),
-                                  ("-mobil", 390, "#classDetail > .card:first-child")):
+    # Na telefóne len karta triedy s kódom a ťažké slová: celý detail by bol
+    # vysoký ako štyri obrazovky.
+    phone_css = "#classDetail > .card:not(#hardCard), .class-open, .card-tools{display:none!important}"
+    for name, width, first, last, css in (("", 900, "#classDetail", "#classDetail", ""),
+                                          ("-mobil", 390, ".class-card", "#hardCard", phone_css)):
         context = browser.new_context(
             viewport={"width": width, "height": 1400}, device_scale_factor=2, service_workers="block")
         context.add_init_script(
@@ -152,11 +167,12 @@ def shoot(browser, lang: str, email: str, password: str) -> None:
         page.goto(f"{BASE}/classes")
         page.wait_for_selector("#overviewTable tbody tr", state="attached")
         page.evaluate("document.fonts.ready")
-        page.add_style_tag(content="#toast,.app-tabs{display:none!important}")
+        page.add_style_tag(content="#toast,.app-tabs{display:none!important}" + css)
         page.wait_for_timeout(400)
-        box = page.locator(selector).bounding_box()
+        top = page.locator(first).bounding_box()["y"]
+        box = page.locator(last).bounding_box()
         png = page.screenshot(full_page=True, clip={
-            "x": 0, "y": box["y"] - 16, "width": width, "height": box["height"] + 32})
+            "x": 0, "y": top - 16, "width": width, "height": box["y"] + box["height"] - top + 32})
         save_webp(page, png, OUT / f"trieda-{lang}{name}.webp")
         context.close()
 
