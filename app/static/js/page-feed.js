@@ -14,6 +14,7 @@ const LONGER_WORD = 60;
 const T = {
     sk: {
         hint: 'Klepni a uvidíš preklad. Dvojité klepnutie znamená Viem.',
+        hintKeys: 'Šípka doprava ukáže preklad, doľava ho schová. Medzerník slovo prehrá.',
         speak: 'Prehrať slovo', know: 'Viem',
         endTitle: 'Prelistované',
         endText: (total, known) => known ? `${total} ${wordsLabel(total)}, z toho vieš ${known}.` : `${total} ${wordsLabel(total)}.`,
@@ -24,6 +25,7 @@ const T = {
     },
     en: {
         hint: 'Tap to see the translation. Double-tap means you know it.',
+        hintKeys: 'Right arrow shows the translation, left arrow hides it. Space plays the word.',
         speak: 'Play the word', know: 'Know',
         endTitle: 'All done',
         endText: (total, known) => known ? `${total} ${wordsLabel(total)}, you know ${known} of them.` : `${total} ${wordsLabel(total)}.`,
@@ -37,6 +39,8 @@ function t(key) { return T[currentLang === 'en' ? 'en' : 'sk'][key]; }
 
 const $ = id => document.getElementById(id);
 const feed = $('feed');
+// Počítač s myšou má aj klávesnicu; na telefóne by rada o klávesoch len zavadzala.
+const hasKeyboard = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let total = 0;
@@ -77,11 +81,11 @@ function buildCard(item, i) {
     face.addEventListener('click', () => tapCard(card));
     panel.append(face);
 
-    if (i === 0) panel.append(el('p', 'feed-hint', t('hint')));
+    if (i === 0) panel.append(el('p', 'feed-hint', t(hasKeyboard ? 'hintKeys' : 'hint')));
 
     const rail = el('div', 'feed-rail');
     if (LexiSpeech.available) {
-        const speak = iconButton('feed-action', 'fa-volume-high', t('speak'));
+        const speak = iconButton('feed-action speak', 'fa-volume-high', t('speak'));
         speak.addEventListener('click', () => LexiSpeech.speak(item.original_word, LexiSpeech.toLocale(item.language_from, 'en-US')));
         rail.append(speak);
     }
@@ -210,12 +214,14 @@ function tapCard(card) {
         return;
     }
     lastTap = { card, time: now };
-    toggleTranslation(card);
+    showTranslation(card, !translationShown(card));
 }
 
-function toggleTranslation(card) {
-    const back = card.querySelector('.feed-back');
-    back.hidden = !back.hidden;
+function translationShown(card) { return !card.querySelector('.feed-back').hidden; }
+
+function showTranslation(card, show) {
+    if (show === translationShown(card)) return;
+    card.querySelector('.feed-back').hidden = !show;
     card.querySelector('.feed-hint')?.remove();
 }
 
@@ -314,21 +320,39 @@ $('closeBtn').href = BACK_URL;
 $('closeBtn').addEventListener('click', e => leave(e, BACK_URL));
 feed.addEventListener('scroll', updateCount, { passive: true });
 
+/* Medzerník prehrá slovo, aj keď po kliknutí myšou ostala zaostrená karta alebo
+   reproduktor predošlého slova. Len zaostrené „Viem" si ho necháva pre seba. */
+function spaceSpeaks(e) {
+    return e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && total > 0
+        && !e.target.closest('.know, .feed-end button');
+}
+
 document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || !total) return;
     const card = currentCard();
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         feed.scrollBy({ top: (e.key === 'ArrowDown' ? 1 : -1) * feed.clientHeight, behavior: reducedMotion ? 'auto' : 'smooth' });
-    } else if (card && !card.classList.contains('feed-end')) {
-        if (e.key === 'v') markKnown(card);
-        // Enter na zaostrenom tlačidle rieši prehliadač, inak by sa stal dvakrát.
-        else if ((e.key === ' ' || e.key === 'Enter') && !e.target.closest('a, button')) {
-            e.preventDefault();
-            toggleTranslation(card);
-        }
+        return;
+    }
+    if (spaceSpeaks(e)) e.preventDefault();   // inak by medzerník posunul stránku
+    if (!card || card.classList.contains('feed-end')) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        showTranslation(card, e.key === 'ArrowRight');
+    } else if (spaceSpeaks(e)) {
+        if (!e.repeat) card.querySelector('.speak')?.click();
+    } else if (e.key === 'v') {
+        markKnown(card);
+    // Enter na zaostrenom tlačidle rieši prehliadač, inak by sa stal dvakrát.
+    } else if (e.key === 'Enter' && !e.target.closest('a, button')) {
+        e.preventDefault();
+        showTranslation(card, !translationShown(card));
     }
 });
+
+// Firefox klikne na zaostrené tlačidlo až pri pustení medzerníka.
+document.addEventListener('keyup', e => { if (spaceSpeaks(e)) e.preventDefault(); });
 
 setLang(currentLang);
 loadFeed();
