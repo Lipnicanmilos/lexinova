@@ -135,12 +135,11 @@ let words = [], currentIndex = 0, isFlipped = false;
             const res = await fetch(`/api/v1/categories/${categoryId}`, { credentials:'same-origin' });
             if (!res.ok) { setCategoryInfoFromCache(); return; }
             const cat = await res.json();
-            const levelLabels = { dont_know:"Don't Know", learning:'Learning', know:'Know' };
-            const label = level ? (levelLabels[level] || level)
-                : (uiLang() === 'sk' ? 'Všetky slovíčka' : 'All words');
-            const pct   = level ? (cat.level_percentages[level] || 0) : (cat.total_percentage ?? '');
-            document.getElementById('categoryInfo').textContent =
-                pct === '' ? `${cat.name} – ${label}` : `${cat.name} – ${label} (${pct}%)`;
+            const sk = uiLang() === 'sk';
+            const label = level === 'dont_know' ? (sk ? 'čo ešte nevieš' : "what you don't know yet")
+                : level === 'know' ? (sk ? 'čo už vieš' : 'what you know')
+                : (sk ? 'všetky slová' : 'all words');
+            document.getElementById('categoryInfo').textContent = `${cat.name} – ${label}`;
         } catch { setCategoryInfoFromCache(); }
     }
 
@@ -149,7 +148,8 @@ let words = [], currentIndex = 0, isFlipped = false;
     async function loadWords() {
         const testDirection = 'original_to_translation';
         // level === null → "Všetky slová": pošli všetky levely a zlúč cache.
-        const levelsToLoad = level ? [level] : ['dont_know', 'learning', 'know'];
+        const levelsToLoad = level === 'dont_know' ? ['dont_know', 'learning']  // zrušená úroveň patrí pod Neviem
+            : level ? [level] : ['dont_know', 'learning', 'know'];
         const cacheLevels  = level ? [level] : ['dont_know', 'know'];  // cache sa ukladá len pre tieto
         try {
             const res = await fetch('/api/v1/words/test/start', {

@@ -34,8 +34,11 @@ def test_other_ways_to_practise_are_collapsed_but_still_there(client, db_factory
 
     start = page.index('<details class="more-modes">')
     group = page[start:page.index('</details>', start)]
-    for label in ("Kartičky", "Počúvanie", "Dopĺňanie do viet", "Osemsmerovka"):
+    for label in ("Listovanie", "Dopĺňanie do viet", "Osemsmerovka"):
         assert f'data-sk="{label}"' in group, label
+    # Kartičky a Počúvať sú hore; tu boli druhýkrát, s výberom Neviem/Všetky/Viem.
+    for label in ("Kartičky", "Počúvanie", "Neviem", "Všetky", "Viem"):
+        assert f'data-sk="{label}"' not in group, label
     assert "<details class=\"more-modes\" open" not in page
 
 
@@ -54,3 +57,23 @@ def test_empty_set_hides_learning_until_it_has_words(client, db_factory):
 
     script = client.get("/static/js/page-category_words.js").text
     assert "getElementById('setLearn').style.display = total ? '' : 'none'" in script
+
+
+def test_modes_open_words_you_do_not_know_yet(client, db_factory):
+    email = "modes5@example.com"
+    _set_page(client, db_factory, email)
+    category_id = client.get("/api/v1/categories").json()[0]["id"]
+    word = client.post("/api/v1/words", json={
+        "original_word": "dog", "translation": "pes", "category_id": category_id,
+    }).json()
+
+    page = client.get(f"/category/{category_id}/words").text
+    assert f'href="/test?category={category_id}&level=dont_know"' in page
+    assert f'href="/repeat?category={category_id}&level=dont_know"' in page
+
+    # Kto vie všetko, dostane celú sadu, nie prázdnu obrazovku.
+    client.put(f"/api/v1/words/{word['id']}/knowledge-level", json={"knowledge_level": "know"})
+    page = client.get(f"/category/{category_id}/words").text
+    assert f'href="/test?category={category_id}"' in page
+    assert f'href="/repeat?category={category_id}"' in page
+    assert "level=dont_know" not in page

@@ -208,7 +208,6 @@ def test_set_leads_to_the_feed(client, db_factory):
 
     page = client.get(f"/category/{category_id}/words").text
     assert f'href="/listovanie?category={category_id}"' in page
-    assert f"/test?category={category_id}&level=dont_know" not in page
 
 
 def test_scrolling_writes_nothing():

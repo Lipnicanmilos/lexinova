@@ -337,11 +337,10 @@ def test_set_page_links_to_the_cloze_mode(client, db_factory):
 
     page = client.get(f"/category/{category_id}/words").text
 
-    assert f"/test?category={category_id}&mode=cloze&level=dont_know" in page
-    assert f'/test?category={category_id}&mode=cloze"' in page
+    assert f'href="/test?category={category_id}&mode=cloze&level=dont_know"' in page
 
     # Sada, z ktorej úlohu spraviť nejde, nesmie viesť na prázdnu obrazovku:
-    # skript voľby vymení za tlačidlo, ktoré vety doplní.
+    # skript odkaz vymení za tlačidlo, ktoré vety doplní.
     assert 'id="clozeBlocked"' in page and 'id="clozeFillBtn"' in page
     script = client.get("/static/js/page-category_words.js").text
     assert "function renderClozeTile" in script and "renderClozeTile();" in script

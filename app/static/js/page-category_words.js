@@ -105,28 +105,26 @@ async function loadCategories(){
   }
 }
 
-/* Percentá v hlavičke sady. Rovnaký výpočet robí server pri vykreslení
-   stránky (category_words_page v pages.py) — musia dať ten istý text, inak
-   legenda po dobehnutí API zmení šírku a poskočí. Počíta sa z počtov slov,
-   nie z už zaokrúhlených percent; „Neviem" je zvyšok do 100, aby dve
-   zaokrúhlené čísla nedali 99 alebo 101. */
+/* Pomer pre pruh v hlavičke sady. Rovnaký výpočet robí server pri vykreslení
+   stránky (category_words_page v pages.py), inak by pruh po dobehnutí API
+   poskočil. „Nevie" je zvyšok do 100, aby dve zaokrúhlené čísla nedali 99
+   alebo 101. */
 function testButtonPercents(known, total) {
   const know = total ? Math.round(known / total * 100) : 0;
   return { know, dontKnow: total ? 100 - know : 0 };
 }
 
-/* Hlavička sady: počty a percentá v legende, pruh a cieľ hlavného tlačidla
-   z jedného miesta. Server vykreslí to isté, takže pri bežnom načítaní sa tu
-   nič viditeľne nezmení. Percentá sú v legende, nie na tlačidlách — tie tak
-   majú stály text a nemenia šírku. */
+/* Hlavička sady: počty, pruh a ciele tlačidiel z jedného miesta. Server
+   vykreslí to isté, takže pri bežnom načítaní sa tu nič viditeľne nezmení. */
 function renderSetHeader(total, known) {
   const pct = testButtonPercents(known, total);
-  const dontKnow = total - known;
   document.getElementById('setTotal').textContent = total;
-  document.getElementById('setDontKnow').textContent = dontKnow;
   document.getElementById('setKnow').textContent = known;
-  document.getElementById('setDontKnowPct').textContent = `(${pct.dontKnow}%)`;
-  document.getElementById('setKnowPct').textContent = `(${pct.know}%)`;
+  document.getElementById('setProgress').style.display = total ? '' : 'none';
+
+  const unknownOnly = total > known ? '&level=dont_know' : '';
+  document.getElementById('cardsLink').href = `/test?category=${currentCategoryId}${unknownOnly}`;
+  document.getElementById('listenLink').href = `/repeat?category=${currentCategoryId}${unknownOnly}`;
 
   const bar = document.getElementById('setLevelBar');
   const seg = bar.querySelector('.seg-dk');
@@ -307,13 +305,18 @@ function renderExamplesFill(progressLabel) {
 /* Dopĺňanie do viet má z čoho vzniknúť, keď má aspoň jedno slovo príkladovú
    vetu alebo je heslo fráza (tri a viac slov — to isté pravidlo ako
    PHRASE_MIN_WORDS v services/cloze.py). Presne to rozhoduje server; tu ide
-   len o to, aby tri voľby neviedli na prázdnu obrazovku. Kým slová nie sú
-   načítané, voľby ostávajú — väčšina sád ich má a dlaždica tak nepreblikne. */
+   len o to, aby odkaz neviedol na prázdnu obrazovku. Kým slová nie sú
+   načítané, odkaz ostáva — väčšina sád vety má a riadok tak nepreblikne. */
 function renderClozeTile() {
-  const usable = !allWordsData.length || allWordsData.some(w =>
+  const usable = allWordsData.filter(w =>
     w.example_sentence || (String(w.original_word).match(/[\p{L}\p{N}]+/gu) || []).length >= 3);
-  document.getElementById('clozeChoices').style.display = usable ? '' : 'none';
-  document.getElementById('clozeBlocked').style.display = usable ? 'none' : '';
+  const show = !allWordsData.length || usable.length > 0;
+  const link = document.getElementById('clozeLink');
+  // Keď vetu majú len slová, ktoré už vie, výber „čo nevieš" by bol prázdny.
+  const unknownOnly = usable.some(w => w.knowledge_level !== 'know') ? '&level=dont_know' : '';
+  if (allWordsData.length) link.href = `/test?category=${currentCategoryId}&mode=cloze${unknownOnly}`;
+  link.style.display = show ? '' : 'none';
+  document.getElementById('clozeBlocked').style.display = show ? 'none' : '';
 }
 
 /* Server spracuje jednu dávku na volanie, takže pri väčšej sade voláme

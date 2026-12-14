@@ -270,8 +270,7 @@ def run_flashcard_test(page, category_id: int) -> None:
     # Po AI krokoch sme na zozname sád — otvor najprv stránku sady.
     page.goto(f"{BASE_URL}/category/{category_id}/words")
     page.wait_for_load_state("networkidle")
-    open_fold(page, ".more-modes")
-    page.click(f'a[href="/test?category={category_id}"]')
+    page.click("#cardsLink")
     page.wait_for_url("**/test?category=*", timeout=STEP_TIMEOUT_MS)
     page.wait_for_load_state("networkidle")
     for i in range(TOTAL_WORDS):
@@ -288,9 +287,9 @@ def run_flashcard_test(page, category_id: int) -> None:
 
 def run_repeat(page, category_id: int) -> None:
     """Prejde režim opakovania: flip + ďalšie slovo až po posledné."""
-    page.goto(f"{BASE_URL}/category/{category_id}/words")
-    page.click(f'a[href="/repeat?category={category_id}"]')
-    page.wait_for_url("**/repeat?category=*", timeout=STEP_TIMEOUT_MS)
+    # Tlačidlo na stránke sady otvorí len slová, ktoré ešte nevieš, a kartičky
+    # pred týmto krokom polovicu označili za známe. Tu chceme všetky.
+    page.goto(f"{BASE_URL}/repeat?category={category_id}")
     page.wait_for_load_state("networkidle")
     for i in range(TOTAL_WORDS):
         page.click("#flashcard")                       # ukáž preklad

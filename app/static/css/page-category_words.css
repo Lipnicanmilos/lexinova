@@ -27,16 +27,11 @@ body {
 
 .set-progress { margin-top: .9rem; }
 .set-progress .level-bar { height: 8px; margin-bottom: .5rem; }
-.set-progress-legend {
-  display: flex; flex-wrap: wrap; gap: .25rem 1.1rem;
-  font-size: .86rem; color: var(--muted);
-}
-.set-progress-legend > span { display: inline-flex; align-items: center; gap: .35rem; }
-.set-progress-legend b {
+.set-progress-text { font-size: .9rem; color: var(--muted); }
+.set-progress-text b {
   font-family: var(--font-display); font-weight: 700; color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.set-progress-legend small { font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
 
 .set-learn { margin-top: 1rem; }
 .set-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5rem; margin-top: .5rem; }
@@ -54,11 +49,13 @@ body {
 .more-modes[open] > summary i, .list-options[open] > summary i { transform: rotate(90deg); }
 .mode-row {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem;
-  padding: .65rem 0; border-top: 1px solid var(--border);
+  min-height: 48px; padding: .4rem 0; border-top: 1px solid var(--border);
+  color: var(--text); text-decoration: none;
 }
+.mode-row > i { color: var(--muted); font-size: .72rem; }
+a.mode-row:hover .mode-name { color: var(--primary-ink); }
 .mode-name { display: inline-flex; align-items: center; gap: .55rem; font-weight: 600; font-size: .92rem; }
 .mode-name i { color: var(--primary-ink); width: 1.1rem; text-align: center; }
-.mode-choices { display: flex; flex-wrap: wrap; gap: .4rem; }
 .mode-blocked { font-size: var(--fs-meta); color: var(--muted); line-height: 1.4; }
 
 /* ── slová ── */

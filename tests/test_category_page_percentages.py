@@ -45,8 +45,8 @@ def test_percenta_su_cele_cisla_a_davaju_sto(client):
 
     page = client.get(f"/category/{category_id}/words").text
 
-    assert 'id="setDontKnowPct">(44%)<' in page
-    assert 'id="setKnowPct">(56%)<' in page
+    assert 'class="seg-dk" style="width:44%"' in page
+    assert 'id="setKnow">5<' in page and 'id="setTotal">9<' in page
     assert "44.4" not in page and "55.6" not in page
     # Tlačidlá nesú stály text — číslo v nich menilo šírku a rozbíjalo riadok.
     assert "Neviem (44%)" not in page
@@ -60,18 +60,16 @@ def test_polovica_sa_zaokruhluje_nahor_ako_v_js(client):
 
     page = client.get(f"/category/{category_id}/words").text
 
-    assert 'id="setKnowPct">(13%)<' in page
-    assert 'id="setDontKnowPct">(87%)<' in page
+    assert 'class="seg-dk" style="width:87%"' in page
 
 
-def test_prazdna_kategoria_ma_nuly_bez_desatin(client):
+def test_prazdna_kategoria_pokrok_neukazuje(client):
     _login(client, "pct3@example.com")
     category_id = _category(client)
 
     page = client.get(f"/category/{category_id}/words").text
 
-    assert 'id="setDontKnowPct">(0%)<' in page
-    assert 'id="setKnowPct">(0%)<' in page
+    assert 'id="setProgress" style="display:none;"' in page
     assert "0.0%" not in page
 
 
