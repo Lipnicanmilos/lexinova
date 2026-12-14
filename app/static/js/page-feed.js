@@ -236,12 +236,14 @@ function markKnown(card) {
     }, 480);
 }
 
-/* Karta nad obrazovkou by po zmazaní posunula všetko o jej výšku nahor. */
+/* Karta nad obrazovkou by po zmazaní posunula všetko o jej výšku nahor. Poloha sa
+   preto vráti podľa slova, ktoré je práve vidieť. Odpočítať výšku zmazanej karty
+   nestačí: prehliadač si prichytené slovo podrží aj sám a posun by bol dvojitý. */
 function removeCard(card) {
-    const height = card.offsetHeight;
-    const passed = feed.scrollTop >= card.offsetTop + height / 2;
+    const shown = currentCard();
+    const rest = shown ? feed.scrollTop - shown.offsetTop : 0;
     card.remove();
-    if (passed) feed.scrollTop -= height;
+    if (shown && shown !== card) feed.scrollTop = shown.offsetTop + rest;
     updateCount();
 }
 
