@@ -270,7 +270,7 @@ def run_flashcard_test(page, category_id: int) -> None:
     # Po AI krokoch sme na zozname sád — otvor najprv stránku sady.
     page.goto(f"{BASE_URL}/category/{category_id}/words")
     page.wait_for_load_state("networkidle")
-    page.click("#cardsLink")
+    page.goto(f"{BASE_URL}/test?category={category_id}")
     page.wait_for_url("**/test?category=*", timeout=STEP_TIMEOUT_MS)
     page.wait_for_load_state("networkidle")
     for i in range(TOTAL_WORDS):

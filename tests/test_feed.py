@@ -244,3 +244,14 @@ def test_known_words_cannot_be_lost():
     assert "visibilitychange" in script               # appka prepnutá do pozadia
     assert "answers.slice(pendingFrom)" in script     # nič sa nezapíše dvakrát
     assert "queueTestResults" in script               # výpadok siete
+
+
+def test_browsing_works_offline(client):
+    """Nahradilo Kartičky, ktoré offline išli, a cenník offline režim sľubuje."""
+    script = io.open("app/static/js/page-feed.js", encoding="utf-8").read()
+    assert "offlineItems()" in script and "moveToKnown(" in script
+    # Beacon sa bez pripojenia stratí, odpovede idú do fronty.
+    beacon = script[script.index("function flushWithBeacon"):]
+    assert beacon.index("queueTestResults") < beacon.index("sendBeacon")
+    assert "moveToKnown" in client.get("/static/js/offline-cache.js").text
+    assert "'/listovanie'" in client.get("/static/js/page-dashboard.js").text

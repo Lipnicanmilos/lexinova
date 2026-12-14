@@ -25,7 +25,7 @@ def test_main_actions_stay_outside_the_collapsed_group(client, db_factory):
     page = _set_page(client, db_factory)
 
     collapsed = page.index('<details class="more-modes">')
-    for label in ('data-sk="Učiť sa"', 'data-sk="Kartičky"', 'data-sk="Počúvať"', 'data-sk="S Lexi"'):
+    for label in ('data-sk="Učiť sa"', 'data-sk="Listuj"', 'data-sk="Počúvať"', 'data-sk="S Lexi"'):
         assert page.index(label) < collapsed, label
 
 
@@ -34,10 +34,10 @@ def test_other_ways_to_practise_are_collapsed_but_still_there(client, db_factory
 
     start = page.index('<details class="more-modes">')
     group = page[start:page.index('</details>', start)]
-    for label in ("Listovanie", "Dopĺňanie do viet", "Osemsmerovka"):
+    for label in ("Dopĺňanie do viet", "Osemsmerovka"):
         assert f'data-sk="{label}"' in group, label
-    # Kartičky a Počúvať sú hore; tu boli druhýkrát, s výberom Neviem/Všetky/Viem.
-    for label in ("Kartičky", "Počúvanie", "Neviem", "Všetky", "Viem"):
+    # Listuj a Počúvať sú hore; tu boli druhýkrát, s výberom Neviem/Všetky/Viem.
+    for label in ("Listovanie", "Kartičky", "Počúvanie", "Neviem", "Všetky", "Viem"):
         assert f'data-sk="{label}"' not in group, label
     assert "<details class=\"more-modes\" open" not in page
 
@@ -68,12 +68,13 @@ def test_modes_open_words_you_do_not_know_yet(client, db_factory):
     }).json()
 
     page = client.get(f"/category/{category_id}/words").text
-    assert f'href="/test?category={category_id}&level=dont_know"' in page
+    assert f'href="/listovanie?category={category_id}" class="app-btn outline" id="feedLink">' in page
+    assert 'id="cardsLink"' not in page   # to isté ako Listuj
     assert f'href="/repeat?category={category_id}&level=dont_know"' in page
 
     # Kto vie všetko, dostane celú sadu, nie prázdnu obrazovku.
     client.put(f"/api/v1/words/{word['id']}/knowledge-level", json={"knowledge_level": "know"})
     page = client.get(f"/category/{category_id}/words").text
-    assert f'href="/test?category={category_id}"' in page
+    assert 'id="feedLink" style="display:none;"' in page   # nemalo by čo ukázať
     assert f'href="/repeat?category={category_id}"' in page
     assert "level=dont_know" not in page

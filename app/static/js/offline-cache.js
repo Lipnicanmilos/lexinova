@@ -171,6 +171,30 @@
         }
     }
 
+    /* Slová označené „Viem" presunie v uložených sadách medzi známe. Bez toho by
+       ich offline listovanie ponúkalo znova, kým sa sada nestiahne nanovo.
+       `updated_at` ostáva: vek kópie sa tým nezmenil. */
+    function moveToKnown(wordIds) {
+        const ids = new Set(wordIds);
+        Object.keys(localStorage)
+            .filter(key => key.startsWith(OFFLINE_WORDS_KEY_PREFIX) && key.includes('&level=dont_know&'))
+            .forEach(key => {
+                try {
+                    const cached = JSON.parse(localStorage.getItem(key));
+                    const moved = cached.words.filter(w => ids.has(w.id));
+                    if (!moved.length) return;
+                    const knownKey = key.replace('&level=dont_know&', '&level=know&');
+                    const known = loadOfflineWordsFromCache(knownKey) || [];
+                    localStorage.setItem(knownKey, JSON.stringify({
+                        updated_at: cached.updated_at, words: known.concat(moved)
+                    }));
+                    localStorage.setItem(key, JSON.stringify({
+                        updated_at: cached.updated_at, words: cached.words.filter(w => !ids.has(w.id))
+                    }));
+                } catch (e) { /* poškodená alebo plná cache — nič sa nestalo */ }
+            });
+    }
+
     let flushingResults = false;
 
     async function flushPendingResults() {
@@ -220,6 +244,7 @@
         prefetchCategoryAllLevels,
         prefetchAllCategories,
         queueTestResults,
+        moveToKnown,
         flushPendingResults
     };
 })(window);

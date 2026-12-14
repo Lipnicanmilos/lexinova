@@ -12,12 +12,19 @@ window.addEventListener('pageshow', async () => {
     setTimeout(() => document.body.classList.add('theme-ready'), 100);
 });
 
-/* Online: predohrej SW cache pre navigačné stránky, aby boli dostupné offline. */
-function warmOfflinePages() {
+/* Online: predohrej SW cache pre navigačné stránky, aby boli dostupné offline.
+   Aj s ich skriptami a štýlmi: adresa má ?v=<verzia>, takže stránka, ktorú človek
+   v tejto verzii ešte neotvoril, by sa offline otvorila bez nich. */
+async function warmOfflinePages() {
     if (!navigator.onLine) return;
-    ['/sady', '/profile', '/test', '/repeat'].forEach(path => {
-        fetch(path, { credentials: 'include' }).catch(() => {});
-    });
+    const assets = new Set();
+    for (const path of ['/sady', '/profile', '/listovanie', '/test', '/repeat']) {
+        try {
+            const html = await (await fetch(path, { credentials: 'include' })).text();
+            for (const [, url] of html.matchAll(/(?:src|href)="(\/static\/[^"]+\.(?:js|css)[^"]*)"/g)) assets.add(url);
+        } catch (e) { /* skúsi sa pri ďalšom otvorení */ }
+    }
+    assets.forEach(url => fetch(url).catch(() => {}));
 }
 
 async function loadDashboard() {

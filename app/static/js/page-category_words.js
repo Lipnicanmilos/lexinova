@@ -123,7 +123,7 @@ function renderSetHeader(total, known) {
   document.getElementById('setProgress').style.display = total ? '' : 'none';
 
   const unknownOnly = total > known ? '&level=dont_know' : '';
-  document.getElementById('cardsLink').href = `/test?category=${currentCategoryId}${unknownOnly}`;
+  document.getElementById('feedLink').style.display = total > known ? '' : 'none';
   document.getElementById('listenLink').href = `/repeat?category=${currentCategoryId}${unknownOnly}`;
 
   const bar = document.getElementById('setLevelBar');

@@ -70,9 +70,10 @@
         <span data-en="Learn" data-sk="Učiť sa">Učiť sa</span>
       </a>
       <div class="set-actions">
-        <a href="/test?category={{ category.id }}{{ unknown_only }}" class="app-btn outline" id="cardsLink">
-          <i class="fa-solid fa-layer-group"></i>
-          <span data-en="Cards" data-sk="Kartičky">Kartičky</span>
+        <!-- Listuj ukazuje len to, čo človek nevie. Kto vie všetko, tlačidlo nevidí. -->
+        <a href="/listovanie?category={{ category.id }}" class="app-btn outline" id="feedLink"{% if not category.dont_know_count %} style="display:none;"{% endif %}>
+          <i class="fa-solid fa-shuffle"></i>
+          <span data-en="Swipe" data-sk="Listuj">Listuj</span>
         </a>
         <a href="/repeat?category={{ category.id }}{{ unknown_only }}" class="app-btn outline" id="listenLink">
           <i class="fa-solid fa-headphones"></i>
@@ -95,10 +96,6 @@
           <span data-en="More ways to practise" data-sk="Ďalšie spôsoby precvičovania">Ďalšie spôsoby precvičovania</span>
           <i class="fa-solid fa-chevron-right"></i>
         </summary>
-        <a class="mode-row" href="/listovanie?category={{ category.id }}">
-          <span class="mode-name"><i class="fa-solid fa-shuffle"></i> <span data-en="Browse" data-sk="Listovanie">Listovanie</span></span>
-          <i class="fa-solid fa-chevron-right"></i>
-        </a>
         <!-- Dopĺňanie je druhý režim obrazovky testu (?mode=cloze). Slovo naň
              potrebuje príkladovú vetu, fráza nie. Keď v sade nie je nič, z čoho
              by sa úloha dala spraviť, skript namiesto odkazu ukáže, čo chýba —

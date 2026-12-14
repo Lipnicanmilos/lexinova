@@ -7,6 +7,7 @@ const CATEGORY = parseInt(_q.get('category') || '', 10) || null;
 const BACK_URL = CATEGORY ? `/category/${CATEGORY}/words` : '/dashboard';
 const LEARN_URL = CATEGORY ? `/ucenie?category=${CATEGORY}` : '/ucenie';
 const DOUBLE_TAP_MS = 320;
+const OFFLINE_SIZE = 40;   // ako FEED_SIZE na serveri
 const LONG_WORD = 24;
 const LONGER_WORD = 60;
 
@@ -19,7 +20,7 @@ const T = {
         learn: 'Učiť sa', again: 'Ešte raz',
         backSet: 'Späť na sadu', backToday: 'Späť na Dnes',
         emptyTitle: 'Nič tu nečaká', emptyText: 'Slová, ktoré ešte nevieš, sa objavia tu, keď ich budeš mať v sade.',
-        errorTitle: 'Slová sa nenačítali', errorText: 'Listovanie potrebuje pripojenie. Skús to o chvíľu znova.',
+        errorTitle: 'Slová sa nenačítali', errorText: 'Bez pripojenia sa dajú listovať len sady, ktoré má telefón uložené. Skús to znova po pripojení.',
     },
     en: {
         hint: 'Tap to see the translation. Double-tap means you know it.',
@@ -29,7 +30,7 @@ const T = {
         learn: 'Learn', again: 'Once more',
         backSet: 'Back to the set', backToday: 'Back to Today',
         emptyTitle: 'Nothing waiting here', emptyText: "Words you don't know yet will show up here once they are in a set.",
-        errorTitle: 'The words did not load', errorText: 'Browsing needs a connection. Please try again shortly.',
+        errorTitle: 'The words did not load', errorText: 'Offline you can only swipe sets saved on this device. Please try again once you are connected.',
     },
 };
 function t(key) { return T[currentLang === 'en' ? 'en' : 'sk'][key]; }
@@ -125,17 +126,49 @@ function updateEnd() {
 }
 
 /* ── NAČÍTANIE ── */
+function shuffled(list) {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+}
+
+/* Bez pripojenia: neznáme slová z uložených sád, z každej rovnakým dielom ako na
+   serveri. `null` znamená, že žiadna sada uložená nie je. */
+function offlineItems() {
+    let ids = [CATEGORY];
+    if (!CATEGORY) {
+        try { ids = JSON.parse(localStorage.getItem('wk_cached_categories') || '[]').map(c => c.id); }
+        catch (e) { ids = []; }
+    }
+    const sets = ids.map(categoryId => WKOfflineCache.loadOfflineWordsFromCache(WKOfflineCache.offlineWordsCacheKey({
+        categoryId, level: 'dont_know', testDirection: WKOfflineCache.DEFAULT_TEST_DIRECTION,
+    }))).filter(Boolean);
+    if (!sets.length) return null;
+    const turns = sets.flatMap(words => shuffled(words).map((word, turn) => ({ word, turn })));
+    const picked = shuffled(turns).sort((a, b) => a.turn - b.turn).slice(0, OFFLINE_SIZE);
+    return shuffled(picked.map(p => p.word));
+}
+
 async function loadFeed() {
     const params = CATEGORY ? `?category_id=${CATEGORY}` : '';
     let items;
     try {
+        if (!navigator.onLine) throw new Error('offline');
         const res = await fetch(`/api/v1/learn/feed${params}`, { credentials: 'same-origin' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         items = await res.json();
+        // Otvorenú sadu si telefón uloží na neskôr (najviac raz za deň).
+        if (CATEGORY) WKOfflineCache.prefetchCategoryAllLevels(CATEGORY);
     } catch (e) {
-        console.warn('[WK] Listovanie sa nenačítalo:', e);
-        showEmpty(t('errorTitle'), t('errorText'));
-        return;
+        console.warn('[WK] Listovanie sa nenačítalo, skúšam uložené slová:', e);
+        items = offlineItems();
+        if (!items) {
+            showEmpty(t('errorTitle'), t('errorText'));
+            return;
+        }
     }
     if (!items.length) {
         showEmpty(t('emptyTitle'), t('emptyText'));
@@ -188,6 +221,7 @@ function markKnown(card) {
     if (card.dataset.known) return;
     card.dataset.known = '1';
     answers.push({ word_id: Number(card.dataset.id), is_correct: true });
+    WKOfflineCache.moveToKnown([Number(card.dataset.id)]);
     updateEnd();
 
     const pop = el('div', 'feed-pop');
@@ -246,6 +280,8 @@ function flushWithBeacon() {
     if (answers.length === pendingFrom) return;
     const payload = answers.slice(pendingFrom);
     pendingFrom = answers.length;
+    // Beacon sa bez pripojenia ticho stratí, fronta počká.
+    if (!navigator.onLine) { WKOfflineCache.queueTestResults(payload); return; }
     try {
         navigator.sendBeacon('/api/v1/words/test/submit',
             new Blob([JSON.stringify(payload)], { type: 'application/json' }));
