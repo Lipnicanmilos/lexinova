@@ -15,9 +15,9 @@ from app.models.word import Word, KnowledgeLevel
 from app.models.test_session import TestSession
 from app.models.word_progress import WordProgress
 from app.services.class_access import (
-    get_class_category_for_member,
+    get_shared_category,
     get_progress_map,
-    is_class_member_category,
+    is_shared_category,
 )
 from app.services.limits import WORD_LIMIT_FREE
 from app.services.runtime import logger
@@ -104,7 +104,7 @@ def get_words(
     """Získa zoznam slovíčok s filtrami"""
     # Sada triedy (cudzia kategória, člen triedy): slová učiteľa + overlay pokrok žiaka.
     class_category = (
-        get_class_category_for_member(db, current_user, category_id) if category_id else None
+        get_shared_category(db, current_user, category_id) if category_id else None
     )
     if class_category:
         words = db.query(Word).filter(Word.category_id == class_category.id).all()
@@ -281,7 +281,7 @@ def start_test(
     # Sada triedy: slová učiteľa, filter/sort podľa overlay pokroku žiaka (v Pythone —
     # triedne sady sú malé a SQL cesta nižšie ostáva nedotknutá pre vlastné slová).
     class_category = (
-        get_class_category_for_member(db, current_user, test_config.category_id)
+        get_shared_category(db, current_user, test_config.category_id)
         if test_config.category_id
         else None
     )
@@ -363,7 +363,7 @@ def start_cloze(
         category = db.query(Category).filter(Category.id == test_config.category_id).first()
         if category and category.user_id != current_user.id:
             # Cudzia sada je prístupná len cez triedu; pokrok je potom v overlayi.
-            overlay = is_class_member_category(db, current_user.id, category.id)
+            overlay = is_shared_category(db, current_user.id, category.id)
             if not overlay:
                 category = None
         if not category:
@@ -513,7 +513,7 @@ def submit_test_results(
         # Cudzie slovo — povolené len zo sady triedy; pokrok do word_progress.
         allowed = class_access_cache.get(word.category_id)
         if allowed is None:
-            allowed = is_class_member_category(db, current_user.id, word.category_id)
+            allowed = is_shared_category(db, current_user.id, word.category_id)
             class_access_cache[word.category_id] = allowed
         if not allowed:
             continue
@@ -599,7 +599,7 @@ def complete_review(
             .filter(Category.id == category_id, Category.user_id == current_user.id)
             .first()
         )
-        if not owns and not is_class_member_category(db, current_user.id, category_id):
+        if not owns and not is_shared_category(db, current_user.id, category_id):
             category_id = None
 
     try:

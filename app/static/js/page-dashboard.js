@@ -107,11 +107,11 @@ function renderToday(stats, today, failure) {
     }
     if (!allCategories.length) {
         setTodayCard({
-            title: sk ? 'Vytvor si prvú sadu' : 'Create your first set',
-            meta: sk ? 'Sada je zoznam slov, ktoré sa chceš naučiť. AI ti ju pripraví z témy alebo z fotky.'
-                     : 'A set is a list of words you want to learn. AI builds it from a topic or a photo.',
-            button: sk ? 'Vytvoriť sadu' : 'Create a set',
-            href: '/sady/nova',
+            title: sk ? 'Čo sa chceš učiť?' : 'What do you want to learn?',
+            meta: sk ? 'Zapni si hotový balíček slov, napríklad letisko alebo hotel. Vlastné slová si pridáš v Sadách.'
+                     : 'Switch on a ready-made pack, such as the airport or a hotel. Add your own words in Sets.',
+            button: sk ? 'Vybrať balíček' : 'Pick a pack',
+            href: '/sady#balicky',
         });
         return;
     }

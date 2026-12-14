@@ -36,7 +36,7 @@ MODIFIERS = {'solid', 'regular', 'brands', 'spin', 'fw', 'pulse', 'beat', 'borde
 def used_icon_names() -> set:
     names = set()
     files = sorted(glob.glob('app/templates/**/*.html', recursive=True)) + \
-        sorted(glob.glob('app/static/js/*.js'))
+        sorted(glob.glob('app/static/js/*.js')) + ['app/services/packs.py']  # ikony balíčkov
     for path in files:
         text = io.open(path, encoding='utf-8').read()
         for match in re.finditer(r'\bfa-(?:solid|regular|brands)\b([^"\'>]*)', text):

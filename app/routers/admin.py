@@ -11,6 +11,7 @@ from app.models.user import User
 from app.models.word import Word
 from app.models.category import Category
 from app.models.test_session import TestSession
+from app.models.pack import Pack
 from app.models.job_run import JobRun, JobRunHistory
 from app.schemas.user import UserUpdate, PlusGrant
 from app.schemas.job import JobHourUpdate
@@ -312,6 +313,10 @@ async def admin_delete_user(
     # Admin nesmie zmazať sám seba (poistka)
     if user.id == current_user.id:
         raise HTTPException(status_code=400, detail="Cannot delete your own admin account")
+
+    # S účtom balíčkov by zmizli slová aj pokrok všetkým, čo ich majú zapnuté.
+    if db.query(Pack.key).join(Category, Category.id == Pack.category_id).filter(Category.user_id == user_id).first():
+        raise HTTPException(status_code=400, detail="Tomuto účtu patria balíčky slovíčok, zmazať sa nedá.")
 
     # Word.user_id nemá FK constraint -> mazať explicitne.
     # Poradie: test_sessions -> words -> categories -> user (kvôli FK na categories/users).

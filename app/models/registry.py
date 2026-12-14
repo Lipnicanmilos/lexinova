@@ -17,6 +17,7 @@ from app.models.category import Category  # noqa: F401
 from app.models.demo_generation import DemoGeneration  # noqa: F401
 from app.models.inquiry import Inquiry  # noqa: F401
 from app.models.job_run import JobRun, JobRunHistory  # noqa: F401
+from app.models.pack import Pack, UserPack  # noqa: F401
 from app.models.payment import Payment  # noqa: F401
 from app.models.school_class import ClassCategory, ClassMember, SchoolClass  # noqa: F401
 from app.models.test_session import TestSession  # noqa: F401

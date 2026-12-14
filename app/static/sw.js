@@ -20,6 +20,7 @@ const ASSETS_TO_CACHE = [
   '/static/js/page-learn.js',
   '/static/js/leave-modal.js',
   '/static/js/page-feed.js',
+  '/static/js/page-packs.js',
   '/static/js/page-sets.js',
   '/static/js/page-set-new.js',
   '/static/js/page-stats.js',

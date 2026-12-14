@@ -5,7 +5,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
-from sqlalchemy import func, or_, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
@@ -53,6 +53,7 @@ from app.services.set_input import (
     decode_text_file, pairs_from_excel, parse_input,
 )
 from app.services.youtube import YouTubeError, canonical_watch_url, validate_youtube_url
+from app.services.class_access import shared_category_ids
 from app.services.limits import (
     CATEGORY_LIMIT_FREE,
     consume_ai_quota,
@@ -68,6 +69,7 @@ from app.services.stats_service import (
     get_category_word_summary,
     get_category_word_summary_overlay,
 )
+from app.models.pack import Pack, UserPack
 from app.models.school_class import ClassCategory, ClassMember, SchoolClass
 
 
@@ -300,31 +302,30 @@ def build_categories_payload(db: Session, user: User) -> list:
             )
         )
 
-    # Sady tried, ktorých je user členom (live odkaz na učiteľove kategórie).
+    # Spoločné sady: sady tried, ktorých je user členom, a zapnuté balíčky.
     # Nepočítajú sa do limitu kategórií (nie sú Category.user_id == user.id)
-    # a summary sa počíta z word_progress overlayu žiaka.
-    class_rows = (
-        db.query(Category, SchoolClass.name)
-        .join(ClassCategory, ClassCategory.category_id == Category.id)
-        .join(SchoolClass, SchoolClass.id == ClassCategory.class_id)
+    # a summary sa počíta z jeho pokroku vo word_progress. Meno triedy je
+    # poddotaz, aby sada vo viacerých triedach prišla raz.
+    class_name_of = (
+        select(SchoolClass.name)
+        .join(ClassCategory, ClassCategory.class_id == SchoolClass.id)
         .join(ClassMember, ClassMember.class_id == SchoolClass.id)
-        .filter(ClassMember.user_id == user.id, Category.user_id != user.id)
+        .where(ClassMember.user_id == user.id, ClassCategory.category_id == Category.id)
+        .limit(1)
+        .scalar_subquery()
+    )
+    shared_rows = (
+        db.query(Category, class_name_of, Pack.key, UserPack.created_at)
+        .outerjoin(Pack, Pack.category_id == Category.id)
+        .outerjoin(UserPack, and_(UserPack.category_id == Category.id, UserPack.user_id == user.id))
+        .filter(Category.id.in_(shared_category_ids(user.id)), Category.user_id != user.id)
         .all()
     )
-    seen_ids = {category.id for category in categories}
-    class_categories = []
-    class_names = {}
-    for category, class_name in class_rows:
-        if category.id in seen_ids:
-            continue  # tá istá sada vo viacerých triedach — stačí raz
-        seen_ids.add(category.id)
-        class_categories.append(category)
-        class_names[category.id] = class_name
 
     overlay = get_category_word_summary_overlay(
-        db, user.id, [category.id for category in class_categories]
+        db, user.id, [category.id for category, *_ in shared_rows]
     )
-    for category in class_categories:
+    for category, class_name, pack_key, pack_since in shared_rows:
         summary = overlay.get(
             category.id,
             {
@@ -339,13 +340,15 @@ def build_categories_payload(db: Session, user: User) -> list:
                 name=category.name,
                 description=category.description,
                 user_id=category.user_id,
-                created_at=category.created_at,
+                # Balíček je v zozname podľa toho, kedy si ho človek zapol.
+                created_at=pack_since or category.created_at,
                 share_code=None,  # učiteľov share kód žiakom nepatrí
                 total_words=summary["total_words"],
                 level_counts=summary["level_counts"],
                 level_percentages=summary["level_percentages"],
-                from_class=True,
-                class_name=class_names.get(category.id),
+                from_class=pack_key is None,
+                class_name=class_name,
+                pack_key=pack_key,
             )
         )
     return result

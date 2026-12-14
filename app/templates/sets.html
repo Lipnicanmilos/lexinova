@@ -33,12 +33,20 @@
         <h1 data-en="Sets" data-sk="Sady">Sady</h1>
     </div>
 
+    <nav class="sets-tabs" aria-label="Sady" data-en-label="Sets" data-sk-label="Sady">
+        <a href="#moje" data-en="My sets" data-sk="Moje sady">Moje sady</a>
+        <a href="#balicky" data-en="Packs" data-sk="Balíčky">Balíčky</a>
+    </nav>
+
+    <div id="mySets">
+
     <!-- Prázdny účet: namiesto prázdneho zoznamu jedna výzva. Ukazuje ju trieda
          no-sets na <body>, ktorú nastaví displayCategories() — a len keď zoznam
          prišiel zo servera, nie z prázdnej offline cache. -->
     <section class="first-set">
         <h2 data-en="Create your first set" data-sk="Vytvor si prvú sadu">Vytvor si prvú sadu</h2>
         <p data-en="A set is a list of words you want to learn. Type a topic, take a photo of your textbook or paste your own words." data-sk="Sada je zoznam slov, ktoré sa chceš naučiť. Napíš tému, odfoť učebnicu alebo vlož vlastné slová.">Sada je zoznam slov, ktoré sa chceš naučiť. Napíš tému, odfoť učebnicu alebo vlož vlastné slová.</p>
+        <a class="app-btn outline" href="#balicky" data-en="Or pick a ready-made pack" data-sk="Alebo si zapni hotový balíček">Alebo si zapni hotový balíček</a>
     </section>
 
     <a class="app-btn primary lg block new-set-btn" href="/sady/nova">
@@ -47,6 +55,16 @@
     </a>
 
     <ul id="categoriesList" class="set-list"></ul>
+    </div>
+
+    <section id="packs" hidden>
+        <p class="packs-note" data-en="Ready-made English words. Switch a topic on and start learning. Switch it off and your progress stays saved." data-sk="Hotové anglické slovíčka. Zapni tému a môžeš sa učiť. Keď ju vypneš, pokrok ti ostane.">Hotové anglické slovíčka. Zapni tému a môžeš sa učiť. Keď ju vypneš, pokrok ti ostane.</p>
+        <div class="pack-summary" id="packSummary" hidden>
+            <span id="packSummaryText" role="status"></span>
+            <a class="app-btn primary sm" id="packLearn" href="/ucenie" data-en="Learn" data-sk="Učiť sa">Učiť sa</a>
+        </div>
+        <div id="packList"></div>
+    </section>
 </main>
 
 <!-- ── MODALS ── -->
@@ -105,6 +123,7 @@
 <div id="toast"><i id="toastIcon" class="fa-solid"></i><span id="toastText"></span></div>
 
 <script src="/static/js/app-core.js?v={{ app_version }}"></script>
+<script src="/static/js/page-packs.js?v={{ app_version }}"></script>
 <script src="/static/js/page-sets.js?v={{ app_version }}"></script>
 <script>
     if ('serviceWorker' in navigator) {

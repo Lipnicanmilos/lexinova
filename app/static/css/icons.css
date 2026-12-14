@@ -1,5 +1,5 @@
 /* ============================================================================
-   icons.css — podmnožina FontAwesome, len ikony ktoré appka používa (65).
+   icons.css — podmnožina FontAwesome, len ikony ktoré appka používa (88).
 
    Vygenerované: python -m scripts.build_icon_subset
    NEUPRAVOVAŤ ručne. Po pridaní novej ikony do šablóny skript pusti znova,
@@ -13,7 +13,7 @@
   font-style: normal;
   font-weight: 900;
   font-display: swap;
-  src: url('/static/fonts/icons-solid.woff2?v=446f070a') format('woff2');
+  src: url('/static/fonts/icons-solid.woff2?v=90da9eb7') format('woff2');
 }
 @font-face {
   font-family: 'LexiIconsRegular';
@@ -43,10 +43,14 @@
 .fa-arrow-left::before { content: "\f060"; }
 .fa-arrow-right::before { content: "\f061"; }
 .fa-arrow-trend-down::before { content: "\e097"; }
+.fa-bag-shopping::before { content: "\f290"; }
 .fa-ban::before { content: "\f05e"; }
-.fa-bell::before { content: "\f0f3"; }
+.fa-bed::before { content: "\f236"; }
+.fa-briefcase::before { content: "\f0b1"; }
+.fa-calendar-days::before { content: "\f073"; }
 .fa-calendar-plus::before { content: "\f271"; }
 .fa-camera::before { content: "\f030"; }
+.fa-carrot::before { content: "\f787"; }
 .fa-chalkboard-user::before { content: "\f51c"; }
 .fa-chart-column::before { content: "\e0e3"; }
 .fa-check::before { content: "\f00c"; }
@@ -57,43 +61,62 @@
 .fa-circle-pause::before { content: "\f28b"; }
 .fa-clock::before { content: "\f017"; }
 .fa-clock-rotate-left::before { content: "\f1da"; }
+.fa-cloud-sun::before { content: "\f6c4"; }
+.fa-coins::before { content: "\f51e"; }
 .fa-comments::before { content: "\f086"; }
 .fa-copy::before { content: "\f0c5"; }
 .fa-credit-card::before { content: "\f09d"; }
 .fa-crown::before { content: "\f521"; }
 .fa-download::before { content: "\f019"; }
+.fa-dumbbell::before { content: "\f44b"; }
 .fa-envelope::before { content: "\f0e0"; }
 .fa-exclamation-circle::before { content: "\f06a"; }
+.fa-face-smile-beam::before { content: "\f5b8"; }
 .fa-file-lines::before { content: "\f15c"; }
 .fa-fire::before { content: "\f06d"; }
 .fa-flag-checkered::before { content: "\f11e"; }
 .fa-folder::before { content: "\f07b"; }
 .fa-gear::before { content: "\f013"; }
 .fa-graduation-cap::before { content: "\f19d"; }
+.fa-guitar::before { content: "\f7a6"; }
+.fa-handshake::before { content: "\f2b5"; }
+.fa-hashtag::before { content: "\23"; }
 .fa-headphones::before { content: "\f025"; }
 .fa-house::before { content: "\f015"; }
+.fa-house-chimney::before { content: "\e3af"; }
 .fa-key::before { content: "\f084"; }
 .fa-keyboard::before { content: "\f11c"; }
+.fa-laptop::before { content: "\f109"; }
 .fa-layer-group::before { content: "\f5fd"; }
+.fa-leaf::before { content: "\f06c"; }
 .fa-link::before { content: "\f0c1"; }
 .fa-lock::before { content: "\f023"; }
 .fa-medal::before { content: "\f5a2"; }
 .fa-moon::before { content: "\f186"; }
 .fa-paperclip::before { content: "\f0c6"; }
 .fa-pause::before { content: "\f04c"; }
+.fa-paw::before { content: "\f1b0"; }
 .fa-pen::before { content: "\f304"; }
+.fa-people-roof::before { content: "\e537"; }
+.fa-person::before { content: "\f183"; }
+.fa-plane-departure::before { content: "\f5b0"; }
 .fa-play::before { content: "\f04b"; }
 .fa-plus::before { content: "\2b"; }
 .fa-right-from-bracket::before { content: "\f2f5"; }
 .fa-rotate::before { content: "\f2f1"; }
 .fa-rotate-left::before { content: "\f2ea"; }
+.fa-school::before { content: "\f549"; }
 .fa-seedling::before { content: "\f4d8"; }
+.fa-shapes::before { content: "\f61f"; }
 .fa-share-nodes::before { content: "\f1e0"; }
 .fa-shield-halved::before { content: "\f3ed"; }
+.fa-shirt::before { content: "\f553"; }
 .fa-shuffle::before { content: "\f074"; }
 .fa-spell-check::before { content: "\f891"; }
+.fa-stethoscope::before { content: "\f0f1"; }
 .fa-stop::before { content: "\f04d"; }
 .fa-table-cells::before { content: "\f00a"; }
+.fa-train-subway::before { content: "\f239"; }
 .fa-trash::before { content: "\f1f8"; }
 .fa-triangle-exclamation::before { content: "\f071"; }
 .fa-user-gear::before { content: "\f4fe"; }
@@ -101,7 +124,7 @@
 .fa-user-minus::before { content: "\f503"; }
 .fa-user-shield::before { content: "\f505"; }
 .fa-users::before { content: "\f0c0"; }
-.fa-video::before { content: "\f03d"; }
+.fa-utensils::before { content: "\f2e7"; }
 .fa-volume-high::before { content: "\f028"; }
 .fa-wand-magic-sparkles::before { content: "\e2ca"; }
 .fa-xmark::before { content: "\f00d"; }

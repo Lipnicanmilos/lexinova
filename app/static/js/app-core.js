@@ -83,20 +83,24 @@ function applyOfflineUser(offline) {
 }
 
 /* ── ZÁMOK FREE ÚČTU ──
-   Free účet má odomknutých päť najnovších vlastných sád, sady triedy vždy.
+   Free účet má odomknutých päť najnovších vlastných sád, sady triedy a balíčky vždy.
    Viac ich má len ten, komu skončilo PLUS. Rovnaké pravidlo vynucuje server
    (unlocked_own_category_ids v services/limits.py) — zamknutý test vráti späť
    na Dnes, preto naň odtiaľto neodkazujeme. */
 const FREE_SETS = 5;
+/* Sada triedy alebo zapnutý balíček: patrí niekomu inému. */
+function isSharedSet(c) {
+    return c.from_class || !!c.pack_key;
+}
 function unlockedOwnIds(categories) {
     return categories
-        .filter(c => !c.from_class)
+        .filter(c => !isSharedSet(c))
         .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0) || b.id - a.id)
         .slice(0, FREE_SETS)
         .map(c => c.id);
 }
 function isCategoryLocked(c, unlockedIds) {
-    return !currentUserIsPlus && !c.from_class && !unlockedIds.includes(c.id);
+    return !currentUserIsPlus && !isSharedSet(c) && !unlockedIds.includes(c.id);
 }
 function unknownCount(c) {
     return (c.level_counts?.dont_know || 0) + (c.level_counts?.learning || 0);

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.category import Category
 from app.models.word import KnowledgeLevel, Word
+from app.models.word_progress import WordProgress
 from app.models.test_session import TestSession
 from app.models.word_level_event import WordLevelEvent
 from app.utils import utcnow
@@ -71,8 +72,6 @@ def get_category_word_summary_overlay(db: Session, user_id: int, category_ids: l
     Pokrok žiaka na cudzích slovách žije vo word_progress — slovo bez záznamu
     je „dont_know". Rovnaký tvar výstupu ako get_category_word_summary.
     """
-    from app.models.word_progress import WordProgress  # lokálne kvôli poradiu importov
-
     if not category_ids:
         return {}
 
@@ -146,6 +145,10 @@ def get_user_level_counts(db: Session, user_id: int) -> dict:
 def get_word_aggregates(db: Session, user_id: int) -> dict:
     """Všetky čísla o slovíčkach jedným dotazom.
 
+    K vlastným slovám sa pripočítajú slová zo spoločných sád (trieda, balíček),
+    ktoré si človek už skúšal. Bez nich by ten, kto sa učí len z balíčkov, mal
+    po týždni učenia nula naučených slov a žiadny odznak.
+
     Predtým to bolo sedem samostatných dotazov (count, dva sumy, netestované,
     na rade, priemer opakovaní, počty podľa úrovne). Nad vzdialenou
     databázou nestojí čas na výpočte, ale na siedmich round-tripoch — jeden
@@ -168,6 +171,9 @@ def get_word_aggregates(db: Session, user_id: int) -> dict:
         .scalar_subquery()
     )
 
+    def shared(column):
+        return select(column).where(WordProgress.user_id == user_id).scalar_subquery()
+
     row = (
         db.query(
             func.count(Word.id),
@@ -185,6 +191,13 @@ def get_word_aggregates(db: Session, user_id: int) -> dict:
                 ))
             ),
             categories_count.label("categories"),
+            *(shared(column) for column in (
+                func.count(WordProgress.id),
+                func.coalesce(func.sum(WordProgress.times_tested), 0),
+                func.coalesce(func.sum(WordProgress.times_correct), 0),
+                func.count(case((WordProgress.due_at <= now, 1))),
+                func.count(case((WordProgress.knowledge_level == KnowledgeLevel.KNOW, 1))),
+            )),
             *level_columns.values(),
         )
         .filter(Word.user_id == user_id)
@@ -192,17 +205,20 @@ def get_word_aggregates(db: Session, user_id: int) -> dict:
     )
 
     total, tested, correct, untested, to_review, avg_to_master, categories = row[:7]
+    shared_total, shared_tested, shared_correct, shared_due, shared_know = (int(n or 0) for n in row[7:12])
     level_counts = empty_level_counts()
-    for level, count in zip(level_columns, row[7:]):
+    for level, count in zip(level_columns, row[12:]):
         level_counts[level.value] = int(count or 0)
+    level_counts["know"] += shared_know
+    level_counts["dont_know"] += shared_total - shared_know
 
     return {
-        "total_words": int(total or 0),
+        "total_words": int(total or 0) + shared_total,
         "total_categories": int(categories or 0),
-        "tests_taken": int(tested or 0),
-        "times_correct": int(correct or 0),
+        "tests_taken": int(tested or 0) + shared_tested,
+        "times_correct": int(correct or 0) + shared_correct,
         "untested": int(untested or 0),
-        "to_review": int(to_review or 0),
+        "to_review": int(to_review or 0) + shared_due,
         "avg_reviews_to_master": round(float(avg_to_master), 1) if avg_to_master else None,
         "level_counts": level_counts,
     }

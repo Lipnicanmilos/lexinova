@@ -13,11 +13,12 @@ from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
 from app.models.category import Category
-from app.models.school_class import ClassCategory, ClassMember
+from app.models.school_class import ClassMember
 from app.models.user import User
 from app.models.word import Word
 from app.routers.localization import get_language
 from app.services.i18n_html import localize
+from app.services.class_access import shared_category_ids
 from app.services.limits import unlocked_own_category_ids
 from app.services.runtime import APP_VERSION, STATIC_DIR, templates
 from app.services.seo_topics import TOPICS, get_topic, related_topics
@@ -165,7 +166,7 @@ def _check_category_access(
     """Vráti (category, is_owner, redirect).
 
     Vlastné kategórie: Free účet má odomknutých päť najnovších. Sady triedy
-    (cudzia kategória, člen triedy) sú prístupné vždy a lock ich neblokuje.
+    a zapnuté balíčky (cudzia kategória) sú prístupné vždy a lock ich neblokuje.
     """
     category = (
         db.query(Category)
@@ -173,15 +174,13 @@ def _check_category_access(
         .first()
     )
     if not category:
-        class_category = (
+        shared = (
             db.query(Category)
-            .join(ClassCategory, ClassCategory.category_id == Category.id)
-            .join(ClassMember, ClassMember.class_id == ClassCategory.class_id)
-            .filter(Category.id == category_id, ClassMember.user_id == user_id)
+            .filter(Category.id == category_id, Category.id.in_(shared_category_ids(user_id)))
             .first()
         )
-        if class_category:
-            return class_category, False, None
+        if shared:
+            return shared, False, None
         return None, False, RedirectResponse(url="/dashboard", status_code=303)
 
     if not is_plus_user and category_id not in unlocked_own_category_ids(db, user_id):

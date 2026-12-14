@@ -189,7 +189,7 @@ async function openDetail(id, scroll = true) {
 }
 
 function renderSets(categories) {
-    ownCategories = categories.filter(c => !c.from_class);
+    ownCategories = categories.filter(c => !c.from_class && !c.pack_key);
     const cls = classes.find(c => c.id === selectedClassId);
     const assignedIds = cls?.category_ids || [];
     const container = document.getElementById('setsList');

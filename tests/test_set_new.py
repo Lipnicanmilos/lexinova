@@ -468,8 +468,8 @@ def test_new_set_page_has_one_field_and_two_sources(client):
     assert '<a href="/sady" class="app-tab" aria-current="page">' in page
 
 
-def test_empty_account_on_today_leads_to_the_new_screen():
+def test_empty_account_on_today_leads_to_the_packs():
     import io as _io
 
     script = _io.open("app/static/js/page-dashboard.js", encoding="utf-8").read()
-    assert "href: '/sady/nova'" in script
+    assert "href: '/sady#balicky'" in script

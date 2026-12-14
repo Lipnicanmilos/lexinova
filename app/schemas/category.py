@@ -26,6 +26,8 @@ class CategoryResponse(CategoryBase):
     # Sada triedy (live odkaz na učiteľovu kategóriu, nie vlastníctvo)
     from_class: bool = False
     class_name: Optional[str] = None
+    # Zapnutý balíček (services/packs.py); tiež patrí niekomu inému
+    pack_key: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

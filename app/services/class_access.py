@@ -1,42 +1,54 @@
-"""Prístup k triednym sadám (Fáza 2 učiteľského kanála).
+"""Prístup k spoločným sadám: sady triedy a zapnuté balíčky.
 
-Sady triedy sú live odkaz na učiteľove kategórie — žiak k nim má čítací
-prístup cez členstvo v triede a jeho pokrok sa ukladá do word_progress
-(nie na učiteľove Word riadky).
+Obidve sú live odkaz na cudzie kategórie — človek k nim má čítací prístup cez
+členstvo v triede alebo zapnutý balíček a jeho pokrok sa ukladá do
+word_progress (nie na cudzie Word riadky).
 """
 from typing import Optional
 
+from sqlalchemy import select, union
 from sqlalchemy.orm import Session
 
 from app.models.category import Category
+from app.models.pack import UserPack
 from app.models.school_class import ClassCategory, ClassMember
 from app.models.user import User
 from app.models.word_progress import WordProgress
 
 
-def is_class_member_category(db: Session, user_id: int, category_id: int) -> bool:
-    """True, ak má user prístup ku kategórii ako člen triedy, ktorej je priradená."""
+def shared_category_ids(user_id: int):
+    """Poddotaz s ID sád, ktoré človek nevlastní, ale smie sa ich učiť.
+
+    Jediné miesto s týmto pravidlom. Je to poddotaz, nie zoznam, aby sa dal
+    vložiť do `in_()` a nestál cestu do databázy navyše."""
+    return union(
+        select(ClassCategory.category_id)
+        .join(ClassMember, ClassMember.class_id == ClassCategory.class_id)
+        .where(ClassMember.user_id == user_id),
+        select(UserPack.category_id).where(UserPack.user_id == user_id),
+    )
+
+
+def is_shared_category(db: Session, user_id: int, category_id: int) -> bool:
+    """True, ak má user prístup ku kategórii cez triedu alebo zapnutý balíček."""
     return (
-        db.query(ClassMember.id)
-        .join(ClassCategory, ClassCategory.class_id == ClassMember.class_id)
-        .filter(
-            ClassMember.user_id == user_id,
-            ClassCategory.category_id == category_id,
-        )
+        db.query(Category.id)
+        .filter(Category.id == category_id, Category.id.in_(shared_category_ids(user_id)))
         .first()
         is not None
     )
 
 
-def get_class_category_for_member(db: Session, user: User, category_id: int) -> Optional[Category]:
-    """Vráti CUDZIU kategóriu, ku ktorej má user prístup cez triedu, inak None.
+def get_shared_category(db: Session, user: User, category_id: int) -> Optional[Category]:
+    """Vráti CUDZIU kategóriu, ku ktorej má user prístup cez triedu alebo
+    zapnutý balíček, inak None.
 
     Vlastné kategórie vracia None — tie idú existujúcou (nezmenenou) cestou.
     """
     category = db.query(Category).filter(Category.id == category_id).first()
     if not category or category.user_id == user.id:
         return None
-    if not is_class_member_category(db, user.id, category_id):
+    if not is_shared_category(db, user.id, category_id):
         return None
     return category
 

@@ -6,6 +6,7 @@ let categoriesFromServer = false;
 /* ── INIT ── */
 window.addEventListener('pageshow', async () => {
     setLang(currentLang);
+    showSetsTab();
     await loadCategories();
     setTimeout(() => document.body.classList.add('theme-ready'), 100);
 });
@@ -61,10 +62,11 @@ function displayCategories(categories) {
         <li class="set-card ${locked ? 'locked' : ''}" onclick="handleCategoryClick(event, ${c.id}, ${locked})">
             <div class="set-card-top">
                 <div class="set-card-name">${locked ? name : `<a href="/category/${c.id}/words">${name}</a>`}</div>
-                ${c.from_class ? '' : setCardMenu(c)}
+                ${c.pack_key ? packSwitch(c.pack_key, c.name, true) : c.from_class ? '' : setCardMenu(c)}
             </div>
             <div class="set-card-meta">
                 ${c.from_class ? `<span class="class-chip"><i class="fa-solid fa-chalkboard-user"></i> ${classLabel}${c.class_name ? ': ' + escapeHtml(c.class_name) : ''}</span>` : ''}
+                ${c.pack_key ? `<span class="class-chip"><i class="fa-solid fa-layer-group"></i> ${currentLang === 'sk' ? 'Balíček' : 'Pack'}</span>` : ''}
                 ${locked ? '<i class="fa-solid fa-lock"></i>' : ''}
                 <span>${setMeta(c, locked)}</span>
             </div>
@@ -91,7 +93,7 @@ function toggleCardMenu(e, id) {
 document.addEventListener('click', closeCardMenus);
 
 function handleCategoryClick(e, id, locked) {
-    if (e.target.closest('button, a')) return;
+    if (e.target.closest('button, a, input')) return;
     if (!locked) { window.location.href = `/category/${id}/words`; return; }
     // Zamknutá karta predtým na klik nereagovala vôbec — nebolo jasné,
     // či je to chyba alebo zámer.

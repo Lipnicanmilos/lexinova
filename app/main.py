@@ -20,6 +20,7 @@ from app.models.payment import Payment  # noqa: F401  (registrácia tabuľky pre
 from app.models.inquiry import Inquiry  # noqa: F401  (registrácia tabuľky pre create_all)
 from app.models.test_session import TestSession  # noqa: F401  (registrácia tabuľky pre create_all)
 from app.models.job_run import JobRun, JobRunHistory  # noqa: F401  (registrácia tabuliek pre create_all)
+from app.models.pack import Pack, UserPack  # noqa: F401  (registrácia tabuliek pre create_all)
 from app.models.school_class import SchoolClass, ClassMember, ClassCategory  # noqa: F401  (registrácia tabuliek pre create_all)
 from app.models.word_progress import WordProgress  # noqa: F401  (registrácia tabuľky pre create_all)
 from app.models.word_level_event import WordLevelEvent  # noqa: F401  (registrácia tabuľky pre create_all)
@@ -303,6 +304,9 @@ app.include_router(dashboard_router)
 
 from app.routers.learn import router as learn_router
 app.include_router(learn_router)
+
+from app.routers.packs import router as packs_router
+app.include_router(packs_router)
 
 from app.routers.ai_chat import router as ai_chat_router
 app.include_router(ai_chat_router)

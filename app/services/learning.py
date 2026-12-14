@@ -5,8 +5,8 @@ Používateľ si nevyberá sadu, skupinu slov ani režim. Server vezme, čo je n
 ako dobre ho už vie: nové slovo sa ukáže na kartičke, potom sa spoznáva medzi
 možnosťami alebo sluchom a nakoniec dopĺňa do vety. Úlohy sa v učení striedajú.
 
-Slová z vlastných sád majú pokrok na `words`, slová zo sád tried na
-`word_progress` (patria učiteľovi). Obidve cesty sa tu spájajú do `Entry`.
+Slová z vlastných sád majú pokrok na `words`, slová zo spoločných sád (trieda,
+zapnutý balíček) na `word_progress`, lebo patria niekomu inému. Obidve cesty sa tu spájajú do `Entry`.
 Nad vzdialenou databázou platíme za počet dotazov, preto ani jeden nie je v cykle.
 """
 import random
@@ -20,10 +20,10 @@ from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.category import Category
-from app.models.school_class import ClassCategory, ClassMember
 from app.models.user import User
 from app.models.word import KnowledgeLevel, Word
 from app.models.word_progress import WordProgress
+from app.services.class_access import shared_category_ids
 from app.services.cloze import ClozePools, build_task, is_phrase, pick_options
 from app.services.limits import unlocked_own_category_ids
 from app.utils import utcnow
@@ -46,7 +46,7 @@ LISTEN = "listen"
 class Scope:
     """Z čoho sa smie vyberať. `own_ids` None = všetky vlastné sady (PLUS)."""
     own_ids: Optional[list]
-    class_ids: list
+    shared_ids: list
 
 
 @dataclass
@@ -57,13 +57,10 @@ class Entry:
     last_tested: Optional[datetime]
 
 
-def _class_category_ids(db: Session, user_id: int) -> list:
+def _shared_ids(db: Session, user_id: int) -> list:
     rows = (
-        db.query(ClassCategory.category_id)
-        .join(ClassMember, ClassMember.class_id == ClassCategory.class_id)
-        .join(Category, Category.id == ClassCategory.category_id)
-        .filter(ClassMember.user_id == user_id, Category.user_id != user_id)
-        .distinct()
+        db.query(Category.id)
+        .filter(Category.id.in_(shared_category_ids(user_id)), Category.user_id != user_id)
         .all()
     )
     return [row[0] for row in rows]
@@ -71,11 +68,11 @@ def _class_category_ids(db: Session, user_id: int) -> list:
 
 def user_scope(db: Session, user: User) -> Scope:
     """Všetko, čo sa používateľ smie učiť. Free účet má odomknutých päť
-    najnovších vlastných sád, sady triedy vždy — rovnako ako `_check_category_access`."""
+    najnovších vlastných sád, sady triedy a balíčky vždy — rovnako ako `_check_category_access`."""
     own_ids = None
     if not user.is_plus:
         own_ids = unlocked_own_category_ids(db, user.id)
-    return Scope(own_ids=own_ids, class_ids=_class_category_ids(db, user.id))
+    return Scope(own_ids=own_ids, shared_ids=_shared_ids(db, user.id))
 
 
 def category_scope(db: Session, user: User, category_id: int) -> Scope:
@@ -86,10 +83,10 @@ def category_scope(db: Session, user: User, category_id: int) -> Scope:
     if owner[0] == user.id:
         if not user.is_plus and category_id not in unlocked_own_category_ids(db, user.id):
             raise HTTPException(status_code=403, detail="Táto sada je zamknutá. Odomkne ju PLUS.")
-        return Scope(own_ids=[category_id], class_ids=[])
-    if category_id not in _class_category_ids(db, user.id):
+        return Scope(own_ids=[category_id], shared_ids=[])
+    if category_id not in _shared_ids(db, user.id):
         raise HTTPException(status_code=404, detail="Category not found")
-    return Scope(own_ids=[], class_ids=[category_id])
+    return Scope(own_ids=[], shared_ids=[category_id])
 
 
 def _own_filter(query, user_id: int, scope: Scope):
@@ -99,10 +96,10 @@ def _own_filter(query, user_id: int, scope: Scope):
     return query
 
 
-def _class_join(query, user_id: int, scope: Scope):
+def _shared_join(query, user_id: int, scope: Scope):
     return query.outerjoin(
         WordProgress, and_(WordProgress.word_id == Word.id, WordProgress.user_id == user_id)
-    ).filter(Word.category_id.in_(scope.class_ids))
+    ).filter(Word.category_id.in_(scope.shared_ids))
 
 
 def _has_own(scope: Scope) -> bool:
@@ -128,8 +125,8 @@ def get_today_summary(db: Session, user: User, now: Optional[datetime] = None) -
             user.id, scope,
         ).one()
         due, new, tomorrow = int(row[0] or 0), int(row[1] or 0), int(row[2] or 0)
-    if scope.class_ids:
-        row = _class_join(
+    if scope.shared_ids:
+        row = _shared_join(
             db.query(
                 func.count(case((WordProgress.due_at <= now, 1))),
                 func.count(case((WordProgress.due_at.is_(None), 1))),
@@ -188,8 +185,8 @@ def select_entries(
         for word in query.all():
             entries.append(Entry(word, word.box or 0, word.due_at, word.last_tested))
 
-    if scope.class_ids:
-        query = _class_join(db.query(Word, WordProgress), user.id, scope)
+    if scope.shared_ids:
+        query = _shared_join(db.query(Word, WordProgress), user.id, scope)
         if extra:
             query = query.order_by(
                 _null_first(WordProgress.last_tested), WordProgress.last_tested, Word.id
@@ -375,8 +372,8 @@ def _unknown_entries(db: Session, user: User, scope: Scope, size: int, rng) -> l
         query = _own_filter(db.query(Word, turn.label("turn")), user.id, scope).filter(unknown(Word))
         picked += [(number, Entry(word, word.box or 0, word.due_at, word.last_tested))
                    for word, number in query.order_by("turn").limit(size)]
-    if scope.class_ids:
-        query = _class_join(db.query(Word, turn.label("turn")), user.id, scope).filter(unknown(WordProgress))
+    if scope.shared_ids:
+        query = _shared_join(db.query(Word, turn.label("turn")), user.id, scope).filter(unknown(WordProgress))
         # Listovanie pokrok nepotrebuje, kartu tvorí len slovo.
         picked += [(number, Entry(word, 0, None, None))
                    for word, number in query.order_by("turn").limit(size)]
