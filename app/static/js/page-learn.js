@@ -9,7 +9,7 @@ const BACK_URL = CATEGORY ? `/category/${CATEGORY}/words` : '/dashboard';
 
 const T = {
     sk: {
-        askChoice: 'Čo to znamená?', askCloze: 'Doplň do vety', askListen: 'Čo počuješ?', askRecall: 'Ako sa to povie?',
+        askChoice: 'Čo to znamená?', askCloze: 'Doplň do vety', clozeWord: 'Hľadané slovo', askListen: 'Čo počuješ?', askRecall: 'Ako sa to povie?',
         score: (right, total) => `${right} z ${total} správne`,
         praise: ['Správne!', 'Výborne!', 'Presne tak!', 'Super!'], notYet: 'Nevadí, príde znova.',
         doneGreat: 'Výborne!', doneGood: 'Dobrá práca', doneOk: 'Hotovo',
@@ -22,7 +22,7 @@ const T = {
         errorTitle: 'Slová sa nenačítali', errorText: 'Učenie potrebuje pripojenie. Skús to o chvíľu znova.',
     },
     en: {
-        askChoice: 'What does it mean?', askCloze: 'Fill in the sentence', askListen: 'What do you hear?', askRecall: 'How do you say it?',
+        askChoice: 'What does it mean?', askCloze: 'Fill in the sentence', clozeWord: 'Missing word', askListen: 'What do you hear?', askRecall: 'How do you say it?',
         score: (right, total) => `${right} of ${total} correct`,
         praise: ['Correct!', 'Great!', 'Exactly!', 'Nice!'], notYet: 'No worries, it will come back.',
         doneGreat: 'Great job!', doneGood: 'Well done', doneOk: 'Done',
@@ -149,7 +149,10 @@ function showQuestion(item) {
     } else {
         main.textContent = recall ? item.translation : item.original_word;
     }
-    $('promptSub').textContent = cloze ? (item.sentence_translation || '') : '';
+    // Bez prekladu vety by do nej často pasovalo viac možností, preto aspoň
+    // význam hľadaného slova (balíčky preklad viet nemajú).
+    $('promptSub').textContent = !cloze ? '' :
+        item.sentence_translation || `${t('clozeWord')}: ${item.translation}`;
 
     $('questionOptions').replaceChildren(...item.options.map((option, i) => {
         const btn = document.createElement('button');

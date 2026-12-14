@@ -60,6 +60,7 @@ const L = {
         saving:      'Saving results…',
         clozeNote:   'Pick the word that fits the sentence.',
         clozeNext:   'Next',
+        clozeWord:   'Missing word',
         clozeEmpty:  back => `Nothing to fill in here yet — single words need an example sentence first. <a href="${back}">Add sentences on the set page</a>`,
         clozeOffline:'Filling in sentences needs a connection. <a href="/sady">Back to sets</a>',
     },
@@ -106,6 +107,7 @@ const L = {
         saving:      'Ukladám výsledky…',
         clozeNote:   'Vyber slovo, ktoré patrí do vety.',
         clozeNext:   'Ďalej',
+        clozeWord:   'Hľadané slovo',
         clozeEmpty:  back => `Zatiaľ tu nie je čo dopĺňať — jednotlivé slová potrebujú najprv príkladovú vetu. <a href="${back}">Doplniť vety na stránke sady</a>`,
         clozeOffline:'Dopĺňanie do viet potrebuje pripojenie. <a href="/sady">Späť na sady</a>',
     }
@@ -338,7 +340,9 @@ function showClozeCard() {
     document.getElementById('clozeLang').textContent   = w.language_from || '';
     document.getElementById('clozeBefore').textContent = w.sentence_before;
     document.getElementById('clozeAfter').textContent  = w.sentence_after;
-    document.getElementById('clozeTrans').textContent  = w.sentence_translation || '';
+    // Bez prekladu vety by pasovalo viac možností, preto aspoň význam slova.
+    document.getElementById('clozeTrans').textContent  =
+        w.sentence_translation || `${L[lang].clozeWord}: ${w.translation}`;
     const gap = document.getElementById('clozeGap');
     gap.textContent = '';
     gap.className = 'cloze-gap';
