@@ -231,6 +231,10 @@ h1 { font-size: clamp(2.3rem, 5vw, 3.6rem); letter-spacing: -.03em; }
 .ds-logo { display: inline-flex; align-items: center; gap: .5rem; font-family: var(--font-display); font-size: 1.22rem; font-weight: 700; letter-spacing: -.02em; }
 .ds-logo img { height: 30px; width: 30px; border-radius: 8px; }
 .ds-logo span { color: var(--primary-ink); }
+/* Na úzkom telefóne sa „← Domov“ vedľa loga nezmestí: zalomilo sa a prepínač
+   jazyka prekryl koniec loga. Logo vedie na to isté miesto, odkaz tam netreba.
+   Pri registrácii to robilo „Prihlásiť sa“, ten istý odkaz je aj pod formulárom. */
+@media (max-width: 480px) { .ds-nav .back-link[href="/"], .auth-top .nav-link { display: none; } }
 
 /* ── theme toggle button ── */
 .theme-toggle {
@@ -256,6 +260,21 @@ h1 { font-size: clamp(2.3rem, 5vw, 3.6rem); letter-spacing: -.03em; }
   .reveal, .js .reveal { opacity: 1 !important; transform: none !important; transition: none; }
   * { transition: none !important; }
 }
+
+/* ── načítavacia čiara (load-bar.js) ──
+   Žltá na tyrkysovej ploche zaniká, preto beží po tmavej koľajničke. Hýbe sa len
+   `transform`: ten prehliadač kreslí ďalej, aj keď už čaká na ďalšiu stránku. */
+.load-bar {
+  position: fixed; top: env(safe-area-inset-top); left: 0; right: 0; z-index: 4000;
+  height: 5px; overflow: hidden; background: #123a37; pointer-events: none;
+}
+.load-bar[hidden] { display: none; }
+.load-bar span {
+  display: block; height: 100%; background: var(--cta); border-radius: 0 3px 3px 0;
+  transform-origin: 0 50%; animation: load-bar 10s cubic-bezier(.08, .75, .2, 1) both;
+}
+@keyframes load-bar { from { transform: scaleX(.1); } to { transform: scaleX(.95); } }
+@media (prefers-reduced-motion: reduce) { .load-bar span { animation: none; } }
 
 /* ── prepínač jazyka ──
    Prepínač je <a href> na druhú jazykovú URL, nie <button>: inak na anglické
