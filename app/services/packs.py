@@ -25,6 +25,7 @@ from app.services.pack_words_de import WORDS as GERMAN_WORDS
 from app.services.pack_words_es import WORDS as SPANISH_WORDS
 from app.services.pack_words_fr import WORDS as FRENCH_WORDS
 from app.services.pack_words_it import WORDS as ITALIAN_WORDS
+from app.services.pack_words_zh import WORDS as CHINESE_WORDS
 from app.services.seo_topics import get_topic
 
 OWNER_NAME = "LexiNova balíčky"
@@ -35,7 +36,7 @@ class PackDef:
     key: str
     name: str
     icon: str
-    words: tuple  # (slovo, preklad, veta)
+    words: tuple  # (slovo, preklad, veta) a pri čínštine ešte preklad vety
     language_from: str = "en"
     language_to: str = "sk"
     topic: Optional[str] = None  # slug verejnej stránky s tými istými slovami
@@ -102,6 +103,7 @@ _LANGUAGES = [
     ("es", _maker("es", "španielčina", SPANISH_WORDS)),
     ("it", _maker("it", "taliančina", ITALIAN_WORDS)),
     ("fr", _maker("fr", "francúzština", FRENCH_WORDS)),
+    ("zh", _maker("zh", "čínština", CHINESE_WORDS)),
 ]
 
 
@@ -116,7 +118,7 @@ PACKS = {pack.key: pack for *_, packs in GROUPS for pack in packs}
 # Jazyky, ktorých slová ešte neprešiel nikto, kto ten jazyk vie. Nedajú sa
 # zapnúť: sada sa vytvorí pri prvom zapnutí a neskoršia oprava by sa do nej
 # nepreniesla. Po kontrole stačí jazyk odtiaľto vyhodiť.
-HIDDEN_LANGUAGES = {"de", "es", "it", "fr"}
+HIDDEN_LANGUAGES = {"de", "es", "it", "fr", "zh"}
 
 
 def list_packs(db: Session, user_id: int) -> list[dict]:
@@ -190,10 +192,11 @@ def _category_id(db: Session, pack: PackDef) -> int:
         Word(
             original_word=word, translation=translation,
             example_sentence=clean_example(example),
+            example_translation=clean_example(example_translation[0]) if example_translation else None,
             language_from=pack.language_from, language_to=pack.language_to,
             category_id=category.id, user_id=owner_id,
         )
-        for word, translation, example in pack.words
+        for word, translation, example, *example_translation in pack.words
     ])
     db.flush()
     return category.id

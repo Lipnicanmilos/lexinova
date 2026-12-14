@@ -358,3 +358,18 @@ def test_set_page_links_to_the_cloze_mode(client, db_factory):
 def test_phrase_is_found_in_its_sentence_even_with_another_article():
     parts = split_sentence("Je préfère un siège côté hublot.", "le siège côté hublot", whole_only=True)
     assert parts == ("Je préfère un ", "siège côté hublot", ".")
+
+
+@pytest.mark.parametrize("sentence, headword, expected", [
+    ("我的行李还没到。", "行李 (xíngli)", ("我的", "行李", "还没到。")),
+    ("我的行李还没到。", "行李（xíngli）", ("我的", "行李", "还没到。")),
+    ("我的行李还没到。", "行李", ("我的", "行李", "还没到。")),
+    ("电梯在左边。", "电话", None),
+    ("买单！", "买单", None),
+])
+def test_chinese_word_is_found_without_spaces(sentence, headword, expected):
+    assert split_sentence(sentence, headword) == expected
+
+
+def test_pinyin_does_not_make_a_phrase():
+    assert not is_phrase("靠窗的座位 (kào chuāng de zuòwèi)")

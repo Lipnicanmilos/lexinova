@@ -41,13 +41,13 @@ def _packs(client):
 def test_every_topic_is_a_pack_in_every_language():
     slugs = {t["slug"] for t in TOPICS}
     assert {p.topic for p in PACKS.values() if p.language_from == "en"} == slugs
-    assert {key for key in PACKS} == {f"{lang}-{slug}" for lang in ("en", "de", "es", "it", "fr") for slug in slugs}
+    assert {key for key in PACKS} == {f"{lang}-{slug}" for lang in ("en", "de", "es", "it", "fr", "zh") for slug in slugs}
     for pack in PACKS.values():
         assert pack.key.startswith(pack.language_from + "-")
-        assert all(len(w) <= 100 and len(t) <= 100 for w, t, _ in pack.words)
+        assert all(len(w) <= 100 and len(t) <= 100 for w, t, *_ in pack.words)
 
 
-@pytest.mark.parametrize("key", [k for k in PACKS if not k.startswith("en-")])
+@pytest.mark.parametrize("key", [k for k in PACKS if not k.startswith(("en-", "zh-"))])
 def test_words_with_articles_work_in_exercises(key):
     words = PACKS[key].words
     pools = ClozePools.from_headwords([w for w, _, _ in words])
@@ -61,6 +61,30 @@ def test_words_with_articles_work_in_exercises(key):
         assert len(task.options) == 4, word
 
 
+@pytest.mark.parametrize("key", [k for k in PACKS if k.startswith("zh-")])
+def test_chinese_words_work_in_exercises(key):
+    words = PACKS[key].words
+    pools = ClozePools.from_headwords([w for w, *_ in words])
+    assert len({w for w, *_ in words}) == len({t for _, t, *_ in words}) == len(words)
+    for word, translation, sentence, sentence_translation in words:
+        signs = re.fullmatch(r"([\u4e00-\u9fff]+) \([a-zü'āáǎàēéěèīíǐìōóǒòūúǔùǚǜ ]+\)", word)
+        assert signs, word
+        # Medzery medzi slovami nie sú: druhý výskyt by bol v inom slove.
+        assert sentence.count(signs[1]) == 1 and sentence[-1] in "。？！", word
+        task = build_task(word, translation, sentence, sentence_translation, pools)
+        assert task.hidden == signs[1] and task.translation == sentence_translation, word
+        assert len(task.options) == 4 and word in task.options, word
+
+
+def test_chinese_pack_keeps_sentence_translation(client, monkeypatch):
+    monkeypatch.setattr(packs_service, "HIDDEN_LANGUAGES", set())
+    _login(client, "pack-zh@example.com")
+    _on(client, "zh-v-hoteli")
+    [word] = [w for w in client.get("/api/v1/learn/feed").json() if w["original_word"] == "电梯 (diàntī)"]
+    assert (word["language_from"], word["example_sentence"]) == ("zh", "电梯在左边。")
+    assert word["example_translation"] == "Výťah je vľavo."
+
+
 def test_unchecked_languages_are_hidden(client):
     _login(client, "pack-hidden@example.com")
     shown = {g["language"] for g in client.get("/api/v1/packs").json()["groups"]}
@@ -72,14 +96,14 @@ def test_unchecked_languages_are_hidden(client):
 def test_languages_do_not_mix(client, monkeypatch):
     monkeypatch.setattr(packs_service, "HIDDEN_LANGUAGES", set())
     _login(client, "pack-langs@example.com")
-    ids = {_on(client, f"{lang}-v-hoteli") for lang in ("en", "de", "es", "it", "fr")}
-    assert len(ids) == 5
+    ids = {_on(client, f"{lang}-v-hoteli") for lang in ("en", "de", "es", "it", "fr", "zh")}
+    assert len(ids) == 6
     cards = client.get("/api/dashboard").json()["categories"]
     assert {c["name"] for c in cards} == {"V hoteli", "V hoteli – nemčina", "V hoteli – španielčina", "V hoteli – taliančina",
-                                          "V hoteli – francúzština"}
-    assert {g["language"] for g in client.get("/api/v1/packs").json()["groups"]} == {"en", "de", "es", "it", "fr"}
+                                          "V hoteli – francúzština", "V hoteli – čínština"}
+    assert {g["language"] for g in client.get("/api/v1/packs").json()["groups"]} == {"en", "de", "es", "it", "fr", "zh"}
     words = client.get("/api/v1/learn/feed").json()
-    assert {w["language_from"] for w in words} == {"en", "de", "es", "it", "fr"}
+    assert {w["language_from"] for w in words} == {"en", "de", "es", "it", "fr", "zh"}
 
 
 def test_packs_need_login(client):

@@ -106,6 +106,7 @@ function showCard(item) {
     $('cardWord').classList.toggle('long', longestWordLength(item.original_word) >= 14);
     $('cardTranslation').textContent = item.translation;
     $('cardExample').textContent = item.example_sentence || '';
+    $('cardWord').lang = $('cardExample').lang = item.language_from;
     $('cardExampleTr').textContent = item.example_translation || '';
     $('cardBack').hidden = true;
     $('cardHint').hidden = false;
@@ -126,11 +127,11 @@ function revealCard() {
 }
 
 /* ── OTÁZKA ──
-   Počúvanie bez hlasu v prehliadači nejde; namiesto neho sa ukáže preklad a
+   Počúvanie bez hlasu pre jazyk slova nejde; namiesto neho sa ukáže preklad a
    hľadá sa to isté slovo medzi tými istými možnosťami. */
 function showQuestion(item) {
-    const listen = item.exercise === 'listen' && LexiSpeech.available;
-    const recall = item.exercise === 'listen' && !LexiSpeech.available;
+    const listen = item.exercise === 'listen' && LexiSpeech.canSpeak(itemLocale(item));
+    const recall = item.exercise === 'listen' && !listen;
     const cloze = item.exercise === 'cloze';
 
     $('questionAsk').textContent = t(cloze ? 'askCloze' : listen ? 'askListen' : recall ? 'askRecall' : 'askChoice');
@@ -140,6 +141,9 @@ function showQuestion(item) {
     $('btnNext').hidden = true;
 
     const main = $('promptMain');
+    // Jazyk textu rozhoduje, akým písmom sa nakreslia znaky (čínske, nie japonské).
+    main.lang = recall ? item.language_to : item.language_from;
+    $('questionOptions').lang = item.exercise === 'choice' ? item.language_to : item.language_from;
     if (cloze) {
         const gap = document.createElement('span');
         gap.className = 'learn-gap';

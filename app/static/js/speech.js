@@ -17,6 +17,7 @@
         it: 'it-IT', pl: 'pl-PL', ru: 'ru-RU', hu: 'hu-HU', pt: 'pt-PT', nl: 'nl-NL',
         uk: 'uk-UA', ro: 'ro-RO', sv: 'sv-SE', da: 'da-DK', no: 'nb-NO', fi: 'fi-FI',
         tr: 'tr-TR', el: 'el-GR', hr: 'hr-HR', sr: 'sr-RS', bg: 'bg-BG', sl: 'sl-SI',
+        zh: 'zh-CN',
     };
 
     function toLocale(code, fallback) {
@@ -54,6 +55,13 @@
     }
 
     function hasVoiceFor(lang) { return !!pickVoice(lang); }
+
+    /* Dá sa na čítanie spoľahnúť? Bez hlasu pre daný jazyk by úloha „Čo počuješ?"
+       mlčala. Prázdny zoznam hlasov znamená „ešte neviem", vtedy to skúsime. */
+    function canSpeak(lang) {
+        if (!synth) return false;
+        return !!pickVoice(lang) || !voices.length;
+    }
 
     /* Tempo reči si používateľ nastavuje v Opakovaní; kartičky ho odteraz rešpektujú
        (jedno nastavenie pre celú appku, žiadne druhé UI). */
@@ -99,7 +107,14 @@
         setTimeout(function () { box.remove(); }, 6000);
     }
 
+    /* Za čínskymi znakmi je v zátvorke pinyin („出发 (chūfā)"); nahlas by sa
+       slovo prečítalo dvakrát, druhý raz po písmenách. */
+    function withoutReading(text, lang) {
+        return /^zh\b/i.test(lang || '') ? String(text).replace(/\s*\([^)]*\)/g, '') : text;
+    }
+
     function buildUtterance(text, lang, rate) {
+        text = withoutReading(text, lang);
         var u = new global.SpeechSynthesisUtterance(text);
         if (lang) u.lang = lang;
         u.rate = typeof rate === 'number' ? rate : getRate();
@@ -155,6 +170,7 @@
         refreshVoices: refreshVoices,
         pickVoice: pickVoice,
         hasVoiceFor: hasVoiceFor,
+        canSpeak: canSpeak,
         getRate: getRate,
         speak: speak,
         speakAsync: speakAsync,

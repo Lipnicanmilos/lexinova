@@ -47,6 +47,10 @@ _LEADING_PARTICLE_RE = re.compile(
 # „il bagaglio a mano", „le contrôle des passeports".
 _LINKING_WORDS = {"de", "di", "da", "a", "in", "à", "des", "du", "en"}
 
+# Čínske a japonské znaky: medzi slovami nie sú medzery, takže sa vo vete hľadá
+# presne to isté znenie a hranica slova sa nekontroluje.
+_CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
+
 
 @dataclass
 class ClozeTask:
@@ -65,8 +69,11 @@ def phrase_words(text: str) -> list:
 
 def is_phrase(headword: str) -> bool:
     """Člen sa nepočíta a po ňom ani spájacie predložky: „la tarjeta de
-    embarque" je jeden pojem, nie fráza."""
+    embarque" je jeden pojem, nie fráza. Pri znakoch je za heslom pinyin
+    („看书 (kàn shū)"), ten slová nepridáva."""
     text = (headword or "").strip()
+    if _CJK_RE.search(text):
+        return False
     bare = _LEADING_PARTICLE_RE.sub("", text)
     words = phrase_words(bare)
     if bare != text:
@@ -119,10 +126,12 @@ def _candidates(headword: str) -> tuple[list[str], list[str]]:
     Heslo býva aj „to travel" alebo „the gate"; veta potom obsahuje len
     „travel". Zátvorky („go (went, gone)") sa zahadzujú celé.
     """
-    cleaned = re.sub(r"\([^)]*\)", " ", headword or "")
-    cleaned = " ".join(cleaned.split()).strip(" .,;:!?¡¿")
+    cleaned = re.sub(r"\([^)]*\)|（[^）]*）", " ", headword or "")
+    cleaned = " ".join(cleaned.split()).strip(" .,;:!?¡¿。，！？")
     if not cleaned:
         return [], []
+    if _CJK_RE.search(cleaned):
+        return [cleaned], []
     bare = _LEADING_PARTICLE_RE.sub("", cleaned)
     tokens = sorted(
         {t for t in re.findall(r"\w+", bare) if len(t) >= 3},
@@ -156,7 +165,10 @@ def split_sentence(
         return before, match.group(0), after
 
     for candidate in candidates:
-        match = re.search(rf"(?<!\w){re.escape(candidate)}(?!\w)", sentence, re.IGNORECASE)
+        pattern = re.escape(candidate)
+        if not _CJK_RE.search(candidate):
+            pattern = rf"(?<!\w){pattern}(?!\w)"
+        match = re.search(pattern, sentence, re.IGNORECASE)
         if match:
             return _split(match)
 
@@ -166,7 +178,7 @@ def split_sentence(
     # Ohnutý tvar: rovnaký začiatok, o pár písmen dlhší. Posledné písmeno hesla
     # sa neporovnáva — „study" → „studies", „make" → „making".
     for candidate in candidates:
-        if " " in candidate or len(candidate) < _STEM_MIN_WORD_LENGTH:
+        if " " in candidate or len(candidate) < _STEM_MIN_WORD_LENGTH or _CJK_RE.search(candidate):
             continue
         stem = re.escape(candidate[:-1])
         for match in re.finditer(rf"(?<!\w){stem}\w*", sentence, re.IGNORECASE):
