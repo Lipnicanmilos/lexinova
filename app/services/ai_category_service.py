@@ -381,6 +381,20 @@ def gemini_model() -> str:
     return configured
 
 
+# Menší Gemini na skok, keď hlavný mešká. Odpovedá za 2 až 4 s, má vlastnú
+# bezplatnú kvótu a slovensky prekladá lepšie než Groq (14. 12. 2026 dal Groq na
+# produkcii „ski pole = lyžiarska hůl").
+GEMINI_LITE = "gemini-lite"
+GEMINI_LITE_MODEL = "gemini-3.5-flash-lite"
+
+
+def model_for(provider: str) -> str:
+    """Model pre článok reťazca `gemini` → `gemini-lite` → `groq`."""
+    if provider == "groq":
+        return os.getenv("GROQ_MODEL", GROQ_MODEL_DEFAULT)
+    return GEMINI_LITE_MODEL if provider == GEMINI_LITE else gemini_model()
+
+
 def _candidate_gemini_models(raw_model: str) -> list[str]:
     raw_model = _normalize_model_for_rest(raw_model)
     fallbacks = list(GEMINI_FALLBACK_MODELS)

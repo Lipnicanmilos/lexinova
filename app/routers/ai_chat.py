@@ -21,7 +21,7 @@ from app.schemas.ai_chat import (
     ChatStartRequest,
     ChatStartResponse,
 )
-from app.services.ai_category_service import GROQ_MODEL_DEFAULT, gemini_model
+from app.services.ai_category_service import model_for
 from app.services.ai_race import CHAT_HEAD_START_S, first_answer
 from app.services.ai_chat_service import (
     CHAT_MAX_USER_MESSAGES,
@@ -72,11 +72,7 @@ async def _ask_ai(words: list, level: str, messages: list) -> str:
         return await generate_chat_reply(
             provider=provider,
             api_key=os.getenv(AI_PROVIDER_KEYS[provider]),
-            model=(
-                os.getenv("GROQ_MODEL", GROQ_MODEL_DEFAULT)
-                if provider == "groq"
-                else gemini_model()
-            ),
+            model=model_for(provider),
             words=[{"original_word": w.original_word, "translation": w.translation} for w in words],
             level=level,
             language_from=words[0].language_from or "en",

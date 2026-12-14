@@ -17,6 +17,10 @@ HEAD_START_S = 10.0
 CHAT_HEAD_START_S = 7.0
 
 
+# Ďalšie v poradí už tak dlho nečakajú, človek čaká od začiatku.
+NEXT_START_S = 5.0
+
+
 def has_words(answer: Any) -> bool:
     return isinstance(answer, dict) and bool(answer.get("words"))
 
@@ -40,6 +44,7 @@ async def first_answer(
     po uplynutí náskoku. Pomalšie volania sa po prvej dobrej odpovedi zrušia.
     """
     queue = list(providers)
+    wait_s = head_start
     running: dict = {}
     rate_limited = False
     try:
@@ -48,7 +53,7 @@ async def first_answer(
                 provider = queue.pop(0)
                 running[asyncio.ensure_future(ask(provider))] = provider
             done, _ = await asyncio.wait(
-                running, timeout=head_start if queue else None, return_when=asyncio.FIRST_COMPLETED,
+                running, timeout=wait_s if queue else None, return_when=asyncio.FIRST_COMPLETED,
             )
             # V poradí spustenia: keď dobehnú naraz, prednosť má lepšia AI.
             for task in [t for t in running if t in done]:
@@ -66,6 +71,7 @@ async def first_answer(
                     return answer, rate_limited
                 logger.warning("%s: provider=%s returned nothing usable", what, provider)
             if not done and queue:
+                wait_s = min(wait_s, NEXT_START_S)
                 logger.warning("%s: %s is slow, asking %s too", what, ", ".join(running.values()), queue[0])
         return None, rate_limited
     finally:

@@ -70,5 +70,16 @@ def test_everything_failed():
     assert _run({})[0] is None
 
 
+def test_smaller_gemini_comes_before_groq(monkeypatch):
+    from app.routers.categories import _provider_chain
+    from app.services.ai_category_service import GEMINI_LITE_MODEL, gemini_model, model_for
+
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    chain = _provider_chain("gemini")
+    assert chain == ["gemini", "gemini-lite", "groq"]
+    assert model_for(chain[0]) == gemini_model() and model_for(chain[1]) == GEMINI_LITE_MODEL
+
+
 def test_bigger_sets_get_more_time():
     assert head_start_for(20) < head_start_for(200) <= 30

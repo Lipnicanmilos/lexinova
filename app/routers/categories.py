@@ -30,9 +30,10 @@ from app.schemas.ai_category import (
 )
 from app.services.ai_category_service import (
     EXAMPLES_BATCH_SIZE,
-    GROQ_MODEL_DEFAULT,
     GROQ_VISION_MODEL_DEFAULT,
     gemini_model,
+    GEMINI_LITE,
+    model_for,
     GeminiRateLimited,
     generate_word_examples,
     generate_category_and_words_claude,
@@ -95,20 +96,21 @@ def _get_category_limit(user: User) -> Optional[int]:
 AI_PROVIDER_KEYS = {
     "claude": "ANTHROPIC_API_KEY",
     "gemini": "GEMINI_API_KEY",
+    GEMINI_LITE: "GEMINI_API_KEY",
     "groq": "GROQ_API_KEY",
 }
 
 
 def _provider_chain(requested: str) -> list[str]:
     """Poradie AI providerov: Gemini je predvolený (free tier), pri zlyhaní
-    sa automaticky skúsi Groq. Claude len na explicitné vyžiadanie (platený
-    API kredit). Vráti len providerov s nastaveným API kľúčom."""
+    alebo meškaní sa skúsi menší Gemini a potom Groq. Claude len na explicitné
+    vyžiadanie (platený API kredit). Vráti len providerov s nastaveným API kľúčom."""
     if requested == "claude":
-        chain = ["claude", "gemini", "groq"]
+        chain = ["claude", "gemini", GEMINI_LITE, "groq"]
     elif requested == "groq":
-        chain = ["groq", "gemini"]
+        chain = ["groq", "gemini", GEMINI_LITE]
     else:
-        chain = ["gemini", "groq"]
+        chain = ["gemini", GEMINI_LITE, "groq"]
     return [p for p in chain if os.getenv(AI_PROVIDER_KEYS[p])]
 
 
@@ -651,7 +653,7 @@ async def _generate_words(ai_data: AICategoryCreateRequest, db: Session, user: U
         elif provider == "groq":
             return await generate_category_and_words_groq(
                 api_key=os.getenv("GROQ_API_KEY"),
-                model=os.getenv("GROQ_MODEL", GROQ_MODEL_DEFAULT),
+                model=model_for(provider),
                 prompt=ai_data.prompt,
                 language_from=ai_data.language_from,
                 language_to=ai_data.language_to,
@@ -660,7 +662,7 @@ async def _generate_words(ai_data: AICategoryCreateRequest, db: Session, user: U
         else:
             return await generate_category_and_words_gemini(
                 api_key=os.getenv("GEMINI_API_KEY"),
-                model=gemini_model(),
+                model=model_for(provider),
                 prompt=ai_data.prompt,
                 language_from=ai_data.language_from,
                 language_to=ai_data.language_to,
@@ -794,7 +796,7 @@ async def _generate_from_image(
         else:
             return await generate_category_and_words_from_image_gemini(
                 api_key=os.getenv("GEMINI_API_KEY"),
-                model=gemini_model(),
+                model=model_for(provider),
                 image_b64=image_b64,
                 media_type=media_type,
                 language_from=language_from,
@@ -875,11 +877,7 @@ async def _translate_list(
         return await translate_word_list(
             provider=provider,
             api_key=os.getenv(AI_PROVIDER_KEYS[provider]),
-            model=(
-                os.getenv("GROQ_MODEL", GROQ_MODEL_DEFAULT)
-                if provider == "groq"
-                else gemini_model()
-            ),
+            model=model_for(provider),
             words=words,
             language_from=language_from,
             language_to=language_to,
@@ -1179,11 +1177,7 @@ async def ai_fill_examples(category_id: int, request: Request, db: Session = Dep
         return await generate_word_examples(
             provider=provider,
             api_key=os.getenv(AI_PROVIDER_KEYS[provider]),
-            model=(
-                os.getenv("GROQ_MODEL", GROQ_MODEL_DEFAULT)
-                if provider == "groq"
-                else gemini_model()
-            ),
+            model=model_for(provider),
             words=batch,
             language_from=language_from,
             language_to=language_to,

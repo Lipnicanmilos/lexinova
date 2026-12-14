@@ -19,10 +19,10 @@ from app.schemas.word import LearnItem
 from app.services import demo_service
 from app.services.ai_race import first_answer, has_words
 from app.services.ai_category_service import (
-    GEMINI_MODEL_DEFAULT,
-    GROQ_MODEL_DEFAULT,
+    GEMINI_LITE,
     generate_category_and_words_gemini,
     generate_category_and_words_groq,
+    model_for,
 )
 from app.services.runtime import limiter, logger
 
@@ -109,27 +109,31 @@ async def demo_generate(
 
 
 async def _generate(topic: str, language_from: str, language_to: str):
-    """Gemini, pri zlyhaní alebo pomalej odpovedi Groq. Claude sa v ukážke nepoužíva — je platený.
+    """Gemini, pri zlyhaní alebo meškaní menší Gemini a Groq. Claude sa v ukážke
+    nepoužíva — je platený.
 
     Vracia payload alebo None; volajúci má pripravenú náhradnú sadu, takže sa
     tu nič nevyhadzuje.
     """
-    providers = [
-        ("gemini", "GEMINI_API_KEY", generate_category_and_words_gemini, "GEMINI_MODEL", GEMINI_MODEL_DEFAULT),
-        ("groq", "GROQ_API_KEY", generate_category_and_words_groq, "GROQ_MODEL", GROQ_MODEL_DEFAULT),
-    ]
-    by_name = {name: rest for name, *rest in providers if os.getenv(rest[0])}
+    providers = {
+        "gemini": ("GEMINI_API_KEY", generate_category_and_words_gemini),
+        GEMINI_LITE: ("GEMINI_API_KEY", generate_category_and_words_gemini),
+        "groq": ("GROQ_API_KEY", generate_category_and_words_groq),
+    }
 
     async def ask(name: str):
-        key_env, func, model_env, model_default = by_name[name]
+        key_env, func = providers[name]
         return await func(
             api_key=os.getenv(key_env),
-            model=os.getenv(model_env, model_default),
+            model=model_for(name),
             prompt=topic,
             language_from=language_from,
             language_to=language_to,
             count=demo_service.DEMO_WORD_COUNT,
         )
 
-    generated, _ = await first_answer(by_name, ask, what="Demo", usable=has_words)
+    generated, _ = await first_answer(
+        [name for name, (key_env, _) in providers.items() if os.getenv(key_env)],
+        ask, what="Demo", usable=has_words,
+    )
     return generated
