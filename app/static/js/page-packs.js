@@ -2,6 +2,7 @@
    Vypnutie slová len skryje, pokrok ostáva na serveri (services/packs.py). */
 let packGroups = null;
 let packLanguage = null;
+const openLessons = new Set();  // rozbalené veľké balíčky, aby ich prekreslenie nezavrelo
 const PACK_LANGUAGES = {
     en: { sk: 'Angličtina', en: 'English' },
     de: { sk: 'Nemčina', en: 'German' },
@@ -79,22 +80,63 @@ function renderPackLanguages() {
 function renderPacks() {
     const sk = currentLang === 'sk';
     renderPackLanguages();
-    document.getElementById('packList').innerHTML = packGroups.filter(g => g.language === packLanguage).map(g => `
+    const groups = packGroups.filter(g => g.language === packLanguage);
+    const big = groups.filter(g => g.lessons_icon);
+    const [first, ...rest] = groups.filter(g => !g.lessons_icon).map(g => `
         <h2 class="pack-group">${escapeHtml(sk ? g.name_sk : g.name_en)}</h2>
-        <ul class="pack-list">${g.packs.map(p => {
-            const name = escapeHtml(p.name);
-            const href = p.enabled ? `/category/${p.category_id}/words` : p.topic_url;
-            return `
-            <li class="pack-row">
-                <span class="pack-icon ${g.id}"><i class="${p.icon}" aria-hidden="true"></i></span>
-                <span class="pack-text">
-                    ${href ? `<a href="${href}">${name}</a>` : `<b>${name}</b>`}
-                    <span>${p.total_words} ${wordsLabel(p.total_words)}: ${escapeHtml(p.sample.join(', '))}…</span>
-                </span>
-                ${packSwitch(p.key, p.name, p.enabled)}
-            </li>`;
-        }).join('')}</ul>`).join('');
+        <ul class="pack-list">${packRows(g)}</ul>`);
+    document.getElementById('packList').innerHTML = first + (big.length ? bigPacks(big) : '') + rest.join('');
     renderPackSummary();
+}
+
+function packRows(g) {
+    return g.packs.map(p => {
+        const name = escapeHtml(p.name);
+        const href = p.enabled ? `/category/${p.category_id}/words` : p.topic_url;
+        return `
+        <li class="pack-row">
+            <span class="pack-icon ${g.id}"><i class="${p.icon}" aria-hidden="true"></i></span>
+            <span class="pack-text">
+                ${href ? `<a href="${href}">${name}</a>` : `<b>${name}</b>`}
+                <span>${p.total_words} ${wordsLabel(p.total_words)}: ${escapeHtml(p.sample.join(', '))}…</span>
+            </span>
+            ${p.locked ? packLock(p.name) : packSwitch(p.key, p.name, p.enabled)}
+        </li>`;
+    }).join('');
+}
+
+function packLock(name) {
+    const label = currentLang === 'sk' ? `PLUS odomkne lekciu ${name}` : `PLUS unlocks the lesson ${name}`;
+    return `<a class="weak-plus" href="/profile" aria-label="${escapeHtml(label)}"><i class="fa-solid fa-lock" aria-hidden="true"></i> PLUS</a>`;
+}
+
+/* ── VEĽKÉ BALÍČKY ──
+   Každý je jeden riadok a lekcie sa rozbalia až po ťuknutí: pätnásť riadkov
+   naraz by odtlačilo témy, ktoré sú zadarmo. */
+function bigPacks(groups) {
+    const sk = currentLang === 'sk';
+    const locked = groups.some(g => g.packs.some(p => p.locked));
+    const note = locked
+        ? (sk ? 'Slová rozdelené na lekcie, každé s vetou. Prvá lekcia je zadarmo, ostatné odomkne PLUS.'
+              : 'Words split into lessons, each with a sentence. The first lesson is free, PLUS unlocks the rest.')
+        : (sk ? 'Slová rozdelené na lekcie, každé s vetou a jej prekladom.' : 'Words split into lessons, each with a translated sentence.');
+    return `
+        <h2 class="pack-group">${sk ? 'Veľké balíčky' : 'Big packs'}</h2>
+        <p class="packs-note">${note}</p>
+        ${groups.map(g => {
+            const words = g.packs.reduce((sum, p) => sum + p.total_words, 0);
+            const on = g.packs.filter(p => p.enabled).length;
+            const meta = `${words} ${wordsLabel(words)}, ${g.packs.length} ${sk ? 'lekcií' : 'lessons'}${on ? `, ${sk ? 'zapnuté' : 'on'}: ${on}` : ''}`;
+            return `
+            <details class="pack-list pack-big" ${openLessons.has(g.id) ? 'open' : ''} ontoggle="openLessons[this.open ? 'add' : 'delete']('${g.id}')">
+                <summary class="pack-row">
+                    <span class="pack-icon ${g.id}"><i class="${g.lessons_icon}" aria-hidden="true"></i></span>
+                    <span class="pack-text"><b>${escapeHtml(sk ? g.name_sk : g.name_en)}</b><span>${meta}</span></span>
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                </summary>
+                <ul>${packRows(g)}</ul>
+            </details>`;
+        }).join('')}`;
 }
 
 /* Lišta je tu stále, aj keď nie je nič zapnuté: keby sa zjavila až po prvom

@@ -6,26 +6,31 @@ word_progress (nie na cudzie Word riadky).
 """
 from typing import Optional
 
-from sqlalchemy import select, union
+from sqlalchemy import or_, select, union
 from sqlalchemy.orm import Session
 
 from app.models.category import Category
-from app.models.pack import UserPack
+from app.models.pack import Pack, UserPack
 from app.models.school_class import ClassCategory, ClassMember
 from app.models.user import User
 from app.models.word_progress import WordProgress
+from app.services.packs import PLUS_KEYS
 
 
 def shared_category_ids(user_id: int):
     """Poddotaz s ID sád, ktoré človek nevlastní, ale smie sa ich učiť.
 
-    Jediné miesto s týmto pravidlom. Je to poddotaz, nie zoznam, aby sa dal
-    vložiť do `in_()` a nestál cestu do databázy navyše."""
+    Jediné miesto s týmto pravidlom, aj so zámkom lekcií, ktoré vyžadujú PLUS.
+    Je to poddotaz, nie zoznam, aby sa dal vložiť do `in_()` a nestál cestu
+    do databázy navyše."""
     return union(
         select(ClassCategory.category_id)
         .join(ClassMember, ClassMember.class_id == ClassCategory.class_id)
         .where(ClassMember.user_id == user_id),
-        select(UserPack.category_id).where(UserPack.user_id == user_id),
+        select(UserPack.category_id)
+        .join(Pack, Pack.category_id == UserPack.category_id)
+        .join(User, User.id == UserPack.user_id)
+        .where(UserPack.user_id == user_id, or_(User.is_plus, Pack.key.notin_(PLUS_KEYS))),
     )
 
 

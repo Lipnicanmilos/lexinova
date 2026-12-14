@@ -167,7 +167,17 @@
         .pack-icon.daily { background: #fbe700; }
         .pack-icon.work { background: #8fc3ff; }
         .pack-icon.school { background: #c9b2f5; }
-        .pack-icon.exam { background: #8fe0a8; }
+        .pack-icon.exam, .pack-icon.maturita-b1 { background: #8fe0a8; }
+        .pack-icon.praca-v-zahranici { background: #8fc3ff; }
+        .pack-icon.frazove-slovesa { background: #c9b2f5; }
+        .pack-big + .pack-big { margin-top: .7rem; }
+        .pack-big ul { list-style: none; border-top: 1px solid var(--border); }
+        .pack-big summary { min-height: 44px; list-style: none; cursor: pointer; border-radius: 18px; }
+        .pack-big summary::-webkit-details-marker { display: none; }
+        .pack-big summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+        .pack-big .fa-chevron-right { flex: none; width: 52px; text-align: center; color: var(--muted); transition: rotate .15s; }
+        .pack-big[open] .fa-chevron-right { rotate: 90deg; }
+        .pack-row .weak-plus { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; flex: none; }
         .pack-text { flex: 1; min-width: 0; }
         .pack-text a, .pack-text b { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; color: var(--text); text-decoration: none; }
         .pack-text a:hover { text-decoration: underline; }

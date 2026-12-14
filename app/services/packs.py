@@ -7,9 +7,13 @@ majú vlastné slová v services/pack_words_<jazyk>.py.
 Balíček je spoločná sada, rovnako ako sada triedy: slová patria účtu appky,
 pokrok každého človeka je vo `word_progress`. Nepočíta sa do limitu sád.
 
-Témy sú v každom jazyku rovnaké, líšia sa slová (výnimkou je Maturita, tá je
-len po anglicky). Kľúč balíčka sa začína
+Témy sú v každom jazyku rovnaké, líšia sa slová. Len po anglicky je Maturita
+a veľké balíčky (services/pack_words_en_plus.py). Kľúč balíčka sa začína
 jazykom, aby sa „v hoteli" po anglicky a po nemecky nemiešali.
+
+Veľký balíček má lekcie po 20 slov a každá lekcia je pre appku samostatný
+balíček. Prvá je zadarmo, ostatné vyžadujú PLUS. Kto o PLUS príde, tomu sa
+zamknú (services/class_access.py), pokrok v nich ostáva.
 """
 from dataclasses import dataclass
 from typing import Optional
@@ -23,6 +27,7 @@ from app.models.pack import Pack, UserPack
 from app.models.user import User
 from app.models.word import Word, clean_example
 from app.services.pack_words_de import WORDS as GERMAN_WORDS
+from app.services.pack_words_en_plus import LESSONS as ENGLISH_LESSONS
 from app.services.pack_words_es import WORDS as SPANISH_WORDS
 from app.services.pack_words_fr import WORDS as FRENCH_WORDS
 from app.services.pack_words_it import WORDS as ITALIAN_WORDS
@@ -42,6 +47,7 @@ class PackDef:
     language_to: str = "sk"
     topic: Optional[str] = None  # slug verejnej stránky s tými istými slovami
     set_name: Optional[str] = None  # názov sady, ak sa má líšiť od názvu v zozname
+    plus: bool = False  # lekcia veľkého balíčka, ktorú odomyká PLUS
 
 
 # (id, po slovensky, po anglicky, [(téma, názov, ikona)]) — rovnaké v každom jazyku
@@ -98,6 +104,17 @@ def _maker(language: str, label: str, words: dict):
     return make
 
 
+def _lessons(pack_id: str, label: str) -> list[PackDef]:
+    """Lekcie veľkého balíčka. Číslo v kľúči je poradie, novú lekciu pridávať na koniec."""
+    return [
+        PackDef(
+            key=f"en-{pack_id}-{number}", name=f"{number}. {name}", icon=icon, words=words,
+            set_name=f"{label}: {name}", plus=number > 1,
+        )
+        for number, (name, icon, words) in enumerate(ENGLISH_LESSONS[pack_id], start=1)
+    ]
+
+
 _LANGUAGES = [
     ("en", _english_pack),
     ("de", _maker("de", "nemčina", GERMAN_WORDS)),
@@ -114,32 +131,47 @@ GROUPS = [
     ("en", "exam", "Maturita", "School-leaving exam", [
         _english_pack("maturita", "Slovíčka na maturitu", "fa-solid fa-graduation-cap"),
     ]),
+    ("en", "maturita-b1", "Maturita B1", "School-leaving exam B1", _lessons("maturita-b1", "Maturita B1")),
+    ("en", "praca-v-zahranici", "Práca v zahraničí", "Working abroad", _lessons("praca-v-zahranici", "Práca v zahraničí")),
+    ("en", "frazove-slovesa", "Frázové slovesá", "Phrasal verbs", _lessons("frazove-slovesa", "Frázové slovesá")),
 ] + [
     (language, group_id, name_sk, name_en, [make(*topic) for topic in topics])
     for language, make in _LANGUAGES
     for group_id, name_sk, name_en, topics in _TOPIC_GROUPS
 ]
 PACKS = {pack.key: pack for *_, packs in GROUPS for pack in packs}
+PLUS_KEYS = [pack.key for pack in PACKS.values() if pack.plus]
+# Ikona v zozname, kde je veľký balíček jeden rozbaľovací riadok.
+_LESSON_GROUP_ICONS = {
+    "maturita-b1": "fa-solid fa-graduation-cap",
+    "praca-v-zahranici": "fa-solid fa-briefcase",
+    "frazove-slovesa": "fa-solid fa-comments",
+}
 
 # Sem patrí jazyk, ktorého slová ešte nie sú skontrolované. Nedá sa zapnúť:
 # sada sa vytvorí pri prvom zapnutí a neskoršia oprava by sa do nej nepreniesla.
 HIDDEN_LANGUAGES: set[str] = set()
 
 
-def list_packs(db: Session, user_id: int) -> list[dict]:
+def list_packs(db: Session, user: User) -> list[dict]:
     """Všetky balíčky po skupinách a ktoré z nich má človek zapnuté."""
     enabled = dict(
         db.query(Pack.key, Pack.category_id)
         .join(UserPack, UserPack.category_id == Pack.category_id)
-        .filter(UserPack.user_id == user_id)
+        .filter(UserPack.user_id == user.id)
         .all()
     )
+    if not user.is_plus:
+        # Zapnuté z čias, keď PLUS mal: učiť sa z nich nedá, tak nech to ani nevyzerá.
+        for key in PLUS_KEYS:
+            enabled.pop(key, None)
     return [
         {
             "id": group_id,
             "language": language,
             "name_sk": name_sk,
             "name_en": name_en,
+            "lessons_icon": _LESSON_GROUP_ICONS.get(group_id),
             "packs": [
                 {
                     "key": pack.key,
@@ -148,6 +180,7 @@ def list_packs(db: Session, user_id: int) -> list[dict]:
                     "total_words": len(pack.words),
                     "sample": [word for word, *_ in pack.words[:3]],
                     "enabled": pack.key in enabled,
+                    "locked": pack.plus and not user.is_plus,
                     "category_id": enabled.get(pack.key),
                     "topic_url": f"/slovicka/{pack.topic}" if pack.topic else None,
                 }
@@ -207,9 +240,12 @@ def _category_id(db: Session, pack: PackDef) -> int:
     return category.id
 
 
-def enable_pack(db: Session, user_id: int, key: str) -> int:
+def enable_pack(db: Session, user: User, key: str) -> int:
     """Zapne balíček a vráti ID jeho sady. Druhé zapnutie nič nezmení."""
     pack = _get_def(key)
+    if pack.plus and not user.is_plus:
+        raise HTTPException(status_code=403, detail="Túto lekciu odomkne PLUS.")
+    user_id = user.id
     # Dvaja naraz (alebo dvojklik) narazia na unikátny kľúč. Druhý pokus už
     # nájde, čo zapísal ten prvý.
     for attempt in (1, 2):

@@ -10,10 +10,11 @@ from app.models.word import Word
 from app.models.word_progress import WordProgress
 from app.services.cloze import ClozePools, build_task
 from app.services import packs as packs_service
-from app.services.packs import PACKS
+from app.services.packs import PACKS, PLUS_KEYS
 from app.services.seo_topics import TOPICS
 
 HOTEL = "en-v-hoteli"
+LESSONS = [f"en-{pack}-{n}" for pack in ("maturita-b1", "praca-v-zahranici", "frazove-slovesa") for n in range(1, 6)]
 
 
 @pytest.fixture
@@ -40,9 +41,9 @@ def _packs(client):
 
 def test_every_topic_is_a_pack_in_every_language():
     slugs = {t["slug"] for t in TOPICS}
-    assert {p.topic for p in PACKS.values() if p.language_from == "en"} == slugs
+    assert {p.topic for p in PACKS.values() if p.language_from == "en" and p.topic} == slugs
     shared = slugs - {"maturita"}  # maturita je len po anglicky
-    assert set(PACKS) == {"en-maturita"} | {f"{lang}-{slug}" for lang in ("en", "de", "es", "it", "fr", "zh") for slug in shared}
+    assert set(PACKS) == {"en-maturita"} | set(LESSONS) | {f"{lang}-{slug}" for lang in ("en", "de", "es", "it", "fr", "zh") for slug in shared}
     for pack in PACKS.values():
         assert pack.key.startswith(pack.language_from + "-")
         assert all(len(w) <= 100 and len(t) <= 100 for w, t, *_ in pack.words)
@@ -71,6 +72,65 @@ def test_exam_words_work_in_exercises():
         # Medzera je na celom hesle, nie na jednom slove z „on the one hand".
         assert task and task.answer == word and len(task.options) == 4, word
         assert task.hidden.lower().startswith(word.removeprefix("to ")[:-1]), (word, task.hidden)
+
+
+@pytest.mark.parametrize("key", LESSONS)
+def test_lesson_words_work_in_exercises(key):
+    words = PACKS[key].words
+    pools = ClozePools.from_headwords([w for w, *_ in words])
+    assert len({w for w, *_ in words}) == len({t for _, t, *_ in words}) == len(words) == 20
+    for word, translation, sentence, sentence_translation in words:
+        assert sentence[-1] in ".?!" and sentence_translation[-1] in ".?!", word
+        task = build_task(word, translation, sentence, sentence_translation, pools)
+        # Medzera je na celom hesle, nie na jednom slove z „run out of".
+        assert task and task.answer == word and len(task.options) == 4, word
+        assert task.hidden.lower().removeprefix("to ").startswith(word.lower().removeprefix("to ")), (word, task.hidden)
+        assert task.translation == sentence_translation
+
+
+def test_lesson_words_do_not_repeat():
+    words = [w.lower() for key in LESSONS for w, *_ in PACKS[key].words]
+    assert len(set(words)) == len(words) == 300
+    assert not set(words) & {w["en"].lower() for t in TOPICS for w in t["words"]}
+
+
+def _set_plus(db, email, value):
+    db.query(User).filter(User.email == email).update({"is_plus": value})
+    db.commit()
+
+
+def test_first_lesson_is_free_and_the_rest_need_plus(client, db):
+    assert PLUS_KEYS == [key for key in LESSONS if not key.endswith("-1")]
+    _login(client, "pack-lessons@example.com")
+    packs = _packs(client)
+    assert [key for key in LESSONS if packs[key]["locked"]] == PLUS_KEYS
+    assert len(_packs(client)) == len(PACKS) and not packs[HOTEL]["locked"]
+    _on(client, "en-maturita-b1-1")
+    res = client.put("/api/v1/packs/en-maturita-b1-2")
+    assert res.status_code == 403 and "PLUS" in res.json()["detail"]
+    assert db.query(Pack).filter(Pack.key == "en-maturita-b1-2").count() == 0
+
+
+def test_lessons_lock_when_plus_ends_and_keep_progress(client, db):
+    email = "pack-lessons-plus@example.com"
+    _login(client, email)
+    _set_plus(db, email, True)
+    assert not any(p["locked"] for p in _packs(client).values())
+    free, paid = _on(client, "en-frazove-slovesa-1"), _on(client, "en-frazove-slovesa-2")
+    [word] = [w for w in client.get("/api/v1/learn/feed").json() if w["original_word"] == "fall out"]
+    client.post("/api/v1/words/test/submit", json=[{"word_id": word["id"], "is_correct": True}])
+
+    _set_plus(db, email, False)
+    assert [c["id"] for c in client.get("/api/dashboard").json()["categories"]] == [free]
+    assert len(client.get("/api/v1/learn/feed").json()) == 20
+    assert client.get(f"/category/{paid}/words", follow_redirects=False).status_code == 303
+    lesson = _packs(client)["en-frazove-slovesa-2"]
+    assert (lesson["locked"], lesson["enabled"], lesson["category_id"]) == (True, False, None)
+
+    _set_plus(db, email, True)
+    assert {c["id"] for c in client.get("/api/dashboard").json()["categories"]} == {free, paid}
+    assert _packs(client)["en-frazove-slovesa-2"]["enabled"] is True
+    assert client.get("/api/dashboard?today=1").json()["today"]["new"] == 39
 
 
 def test_exam_pack_opens_for_free_account(client):
@@ -203,7 +263,7 @@ def test_two_people_share_words_but_not_progress(client, db):
 
 def test_packs_do_not_use_up_free_sets(client):
     _login(client, "pack-limit@example.com")
-    for key in list(PACKS)[:6]:
+    for key in [k for k in PACKS if k not in PLUS_KEYS][:6]:
         _on(client, key)
     for i in range(5):
         assert client.post("/api/v1/categories", json={"name": f"Sada {i}"}).status_code == 200
