@@ -5,8 +5,10 @@ html, body { height: 100%; overflow: hidden; }
 body { font-family: var(--font-body); background: var(--bg); color: var(--text); }
 [hidden] { display: none !important; }
 
+/* Prichytené k okrajom viditeľnej plochy, nie výška 100dvh: tú mobilný prehliadač
+   vie spočítať aj s lištou a spodok karty potom skončí pod okrajom displeja. */
 .feed {
-  height: 100vh; height: 100dvh; max-width: 520px; margin: 0 auto;
+  position: fixed; inset: 0; max-width: 520px; margin: 0 auto;
   overflow-y: auto; overscroll-behavior: contain;
   scroll-snap-type: y mandatory; scrollbar-width: none;
 }
@@ -27,18 +29,19 @@ body { font-family: var(--font-body); background: var(--bg); color: var(--text);
 
 .feed-card {
   position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always;
-  padding: calc(56px + env(safe-area-inset-top)) .9rem calc(1.5rem + env(safe-area-inset-bottom));
+  padding: calc(56px + env(safe-area-inset-top)) 1rem calc(2rem + env(safe-area-inset-bottom));
   display: flex;
 }
 .feed-card.tone-0 { --tone: var(--cta); --tone-ink: var(--cta-ink); --tone-action: var(--cta-ink); --tone-action-ink: var(--cta); }
 .feed-card.tone-1 { --tone: var(--surface); --tone-ink: var(--text); --tone-action: var(--cta); --tone-action-ink: var(--cta-ink); }
 .feed-card.tone-2 { --tone: var(--primary); --tone-ink: #fff; --tone-action: var(--cta); --tone-action-ink: var(--cta-ink); }
 
-/* Hrana je rovnaký trik ako pri tlačidlách: tieň bez rozmazania. */
+/* Hrana je rovnaký trik ako pri tlačidlách: tieň bez rozmazania. Mäkký tieň sa
+   musí zmestiť do okraja karty, inak ho displej odreže a spodok nevyzerá zaoblený. */
 .feed-panel {
   position: relative; flex: 1; min-width: 0; border-radius: 28px;
   background: var(--tone); color: var(--tone-ink);
-  box-shadow: inset 0 2px 0 rgba(255,255,255,.3), 0 8px 0 color-mix(in srgb, var(--tone) 76%, #000), var(--shadow-lg);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.3), 0 8px 0 color-mix(in srgb, var(--tone) 76%, #000), 0 14px 14px -6px rgba(8,74,70,.3);
 }
 
 /* Celá plocha je tlačidlo: klepnutie ukáže preklad, dvojité znamená Viem.
