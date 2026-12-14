@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 
 from fastapi import HTTPException
-from sqlalchemy import and_, case, func, or_
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.category import Category
@@ -29,6 +29,9 @@ from app.utils import utcnow
 
 # Koľko slov má jedno učenie (asi štyri minúty).
 SESSION_SIZE = 12
+# Koľko miest v ňom patrí novým slovám, aj keď na opakovanie čaká viac, než sa
+# zmestí. Bez nich by sa nová sada pri stovkách starých slov nedostala na rad.
+NEW_PER_SESSION = 3
 # Koľko slov sa dá naraz prelistovať. Listovanie má koniec, inak by sa točili tie isté.
 FEED_SIZE = 40
 
@@ -139,12 +142,8 @@ def get_today_summary(db: Session, user: User, now: Optional[datetime] = None) -
     return {"due": due, "new": new, "tomorrow": tomorrow, "session_size": SESSION_SIZE}
 
 
-def _null_last(column):
-    """NULL na koniec zoradenia — Postgres a SQLite ho inak radia každý inde."""
-    return case((column.is_(None), 1), else_=0)
-
-
 def _null_first(column):
+    """NULL na začiatok zoradenia — Postgres a SQLite ho inak radia každý inde."""
     return case((column.is_(None), 0), else_=1)
 
 
@@ -157,14 +156,28 @@ def _waiting(model, now: datetime, weak: bool):
     return or_(*conditions)
 
 
+def _due_and_new(query, model, size: int):
+    """Z čakajúcich slov najviac `size` na opakovanie a `size` nových.
+
+    Jeden LIMIT nad všetkým by nové slová odrezal, sú až za tými s termínom.
+    Dva poddotazy v jednom dotaze preto, že databáza je za oceánom."""
+    ids = query.with_entities(Word.id.label("id"))
+    order = (Word.category_id.desc(), Word.id)
+    due = ids.filter(model.due_at.isnot(None)).order_by(model.due_at, *order).limit(size).subquery()
+    new = ids.filter(model.due_at.is_(None)).order_by(*order).limit(size).subquery()
+    return query.filter(or_(Word.id.in_(select(due.c.id)), Word.id.in_(select(new.c.id))))
+
+
 def select_entries(
     db: Session, user: User, scope: Scope, extra: bool = False,
     size: int = SESSION_SIZE, now: Optional[datetime] = None, weak: bool = False,
+    min_new: int = 0,
 ) -> list:
     """Slová do jedného učenia.
 
     Najprv, čo je na rade (najstarší termín prvý), voľné miesta doplnia nové
-    slová — z najnovšej sady, v poradí, v akom v nej stoja. `extra` je učenie
+    slová — z najnovšej sady, v poradí, v akom v nej stoja. `min_new` miest
+    dostanú nové slová, aj keby dávku zaplnilo opakovanie. `extra` je učenie
     navyše: čo si používateľ najdlhšie neskúšal, bez ohľadu na termín.
     """
     now = now or utcnow()
@@ -173,12 +186,10 @@ def select_entries(
     if _has_own(scope):
         query = _own_filter(db.query(Word), user.id, scope)
         if extra:
-            query = query.order_by(_null_first(Word.last_tested), Word.last_tested, Word.id)
+            query = query.order_by(_null_first(Word.last_tested), Word.last_tested, Word.id).limit(size)
         else:
-            query = query.filter(_waiting(Word, now, weak)).order_by(
-                _null_last(Word.due_at), Word.due_at, Word.category_id.desc(), Word.id
-            )
-        for word in query.limit(size).all():
+            query = _due_and_new(query.filter(_waiting(Word, now, weak)), Word, size)
+        for word in query.all():
             entries.append(Entry(word, word.box or 0, word.due_at, word.last_tested))
 
     if scope.class_ids:
@@ -186,13 +197,10 @@ def select_entries(
         if extra:
             query = query.order_by(
                 _null_first(WordProgress.last_tested), WordProgress.last_tested, Word.id
-            )
+            ).limit(size)
         else:
-            query = query.filter(_waiting(WordProgress, now, weak)).order_by(
-                _null_last(WordProgress.due_at), WordProgress.due_at,
-                Word.category_id.desc(), Word.id,
-            )
-        for word, progress in query.limit(size).all():
+            query = _due_and_new(query.filter(_waiting(WordProgress, now, weak)), WordProgress, size)
+        for word, progress in query.all():
             entries.append(Entry(
                 word,
                 (progress.box or 0) if progress else 0,
@@ -202,9 +210,12 @@ def select_entries(
 
     if extra:
         entries.sort(key=lambda e: (e.last_tested is not None, e.last_tested or now))
-    else:
-        entries.sort(key=lambda e: (e.due_at is None, e.due_at or now, -e.word.category_id, e.word.id))
-    return entries[:size]
+        return entries[:size]
+    entries.sort(key=lambda e: (e.due_at or now, -e.word.category_id, e.word.id))
+    due = [e for e in entries if e.due_at is not None]
+    new = [e for e in entries if e.due_at is None]
+    new = new[:max(min_new, size - len(due))]
+    return due[:size - len(new)] + new
 
 
 @dataclass
@@ -313,7 +324,7 @@ def build_session(
     znamená „na dnes hotovo".
     """
     scope = category_scope(db, user, category_id) if category_id else user_scope(db, user)
-    entries = select_entries(db, user, scope, extra=extra)
+    entries = select_entries(db, user, scope, extra=extra, min_new=NEW_PER_SESSION)
     if not entries and category_id:
         entries = select_entries(db, user, scope, extra=True)
     pools = load_pools(db, {e.word.category_id for e in entries})

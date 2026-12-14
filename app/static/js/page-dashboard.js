@@ -51,16 +51,17 @@ async function prefetchAllWords(categories) {
 
 /* ── ČO DNES ──
    Dávku skladá server naprieč sadami (services/learning.py), tu sa len povie,
-   koľko jej je. „Hotovo" neznamená, že došli nové slová: keď nič nie je na rade
-   a dnes sa už učilo, je pokoj — inak by 200-slovná sada nedala nikdy hotovo. */
+   koľko jej je. „Hotovo" je jedna dávka za deň, nie prázdna fronta: komu na
+   opakovanie čakajú stovky slov, ten by sa „hotovo" nedočkal nikdy. Hotovo je aj
+   vtedy, keď sa dnes učilo a na opakovanie nič nečaká. */
 function hasOpenWords() {
     const unlockedIds = unlockedOwnIds(allCategories);
     return allCategories.some(c => !isCategoryLocked(c, unlockedIds) && c.total_words > 0);
 }
 
-function learnedToday(stats) {
+function cardsToday(stats) {
     const today = new Date().toISOString().slice(0, 10);
-    return (stats?.activity || []).some(a => a.date === today && a.tests > 0);
+    return (stats?.activity || []).find(a => a.date === today)?.cards || 0;
 }
 
 function setTodayCard({ title, meta, button, href, quiet = false }) {
@@ -117,9 +118,9 @@ function renderToday(stats, today, failure) {
         return;
     }
 
-    const learned = learnedToday(stats);
-    if (today.due > 0 || (today.new > 0 && !learned)) {
-        const n = Math.min(today.session_size, today.due + today.new);
+    const learned = cardsToday(stats);
+    const n = Math.min(today.session_size, today.due + today.new);
+    if (learned < today.session_size && (today.due > 0 || (today.new > 0 && !learned))) {
         const minutes = Math.max(1, Math.ceil(n / 3));
         setTodayCard({
             title: `${n} ${wordsLabel(n)}`,
@@ -129,12 +130,15 @@ function renderToday(stats, today, failure) {
         });
         return;
     }
-    // Nové slová čakajú aj po dnešnom učení; bez nich ide učenie navyše.
-    const more = today.new > 0 ? '/ucenie' : '/ucenie?extra=1';
+    // Slová čakajú aj po dnešnom učení; bez nich ide učenie navyše.
+    const more = n > 0 ? '/ucenie' : '/ucenie?extra=1';
+    const tomorrow = n > 0 || today.tomorrow > 0;
     setTodayCard(learned ? {
         title: sk ? 'Na dnes hotovo' : 'Done for today',
-        meta: sk ? 'Ďalšie slová prídu zajtra.' : 'More words will come tomorrow.',
-        button: sk ? 'Chcem ešte' : 'I want more',
+        meta: sk ? `Dnes máš za sebou ${learned} ${wordsLabel(learned)}.${tomorrow ? ' Zajtra ťa čakajú ďalšie.' : ''}`
+                 : `You did ${learned} ${wordsLabel(learned)} today.${tomorrow ? ' More will be waiting tomorrow.' : ''}`,
+        button: n > 0 ? (sk ? `Ešte ${n} ${wordsLabel(n)}` : `${n} more ${wordsLabel(n)}`)
+                      : (sk ? 'Chcem ešte' : 'I want more'),
         href: more,
         quiet: true,
     } : {

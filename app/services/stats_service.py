@@ -255,7 +255,7 @@ def get_history_stats(db: Session, user_id: int, today: date = None, days: int =
         "accuracy_7d": None,
         "accuracy_prev_7d": None,
         "activity": [
-            {"date": (today - timedelta(days=i)).isoformat(), "tests": 0, "reviews": 0, "accuracy": None}
+            {"date": (today - timedelta(days=i)).isoformat(), "tests": 0, "cards": 0, "reviews": 0, "accuracy": None}
             for i in range(days - 1, -1, -1)
         ],
     }
@@ -314,6 +314,7 @@ def get_history_stats(db: Session, user_id: int, today: date = None, days: int =
         activity.append({
             "date": d.isoformat(),
             "tests": tests,
+            "cards": total,
             "reviews": reviews,
             "accuracy": round(correct / total * 100) if total else None,
         })

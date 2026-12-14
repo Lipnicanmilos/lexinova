@@ -15,7 +15,7 @@ from app.models.school_class import ClassCategory, ClassMember, SchoolClass
 from app.models.user import User
 from app.models.word import KnowledgeLevel, Word
 from app.models.word_progress import WordProgress
-from app.services.learning import CARD, CHOICE, CLOZE, LISTEN, SESSION_SIZE, pick_exercise
+from app.services.learning import CARD, CHOICE, CLOZE, LISTEN, NEW_PER_SESSION, SESSION_SIZE, pick_exercise
 from app.services.limits import CATEGORY_LIMIT_FREE
 from app.services.srs import BOX_INTERVAL_DAYS, MAX_BOX, apply_answer, apply_manual_level
 from app.utils import utcnow
@@ -472,3 +472,62 @@ def test_learning_answers_cannot_be_lost():
     assert "sendBeacon" in script                     # zavretá karta, späť, prepnutie appky
     assert "answers.slice(pendingFrom)" in script     # nič sa nezapíše dvakrát
     assert "queueTestResults" in script               # výpadok siete
+
+
+def test_new_words_get_a_place_even_behind_a_long_queue(client, db_factory):
+    """Nová sada čakala za stovkami starých slov celé týždne."""
+    email = "srs-new-share@example.com"
+    _login(client, email)
+    db = db_factory()
+    try:
+        user_id = _user(db, email).id
+        now = utcnow()
+        _set(db, user_id, "Stará", [
+            (f"due{i}", f"rada{i}", {"box": 1, "due_at": now - timedelta(days=i + 1)})
+            for i in range(SESSION_SIZE * 3)
+        ], created=now - timedelta(days=30))
+        _set(db, user_id, "Staršia nová", [("later", "neskôr")], created=now - timedelta(days=2))
+        _set(db, user_id, "Nová", [(f"fresh{i}", f"čerstvé{i}") for i in range(10)], created=now)
+    finally:
+        db.close()
+
+    words = {item["original_word"] for item in _session(client)}
+    assert len(words) == SESSION_SIZE
+    # Nové idú z najnovšej sady od začiatku, zvyšok je najdlhšie čakajúce opakovanie.
+    assert {w for w in words if not w.startswith("due")} == {f"fresh{i}" for i in range(NEW_PER_SESSION)}
+    oldest = range(SESSION_SIZE * 3 - (SESSION_SIZE - NEW_PER_SESSION), SESSION_SIZE * 3)
+    assert {w for w in words if w.startswith("due")} == {f"due{i}" for i in oldest}
+
+
+def test_new_words_fill_the_session_when_little_is_due(client, db_factory):
+    email = "srs-new-fill@example.com"
+    _login(client, email)
+    db = db_factory()
+    try:
+        now = utcnow()
+        _set(db, _user(db, email).id, words=[
+            ("due", "rada", {"box": 1, "due_at": now - timedelta(days=1)}),
+            *[(f"fresh{i}", f"čerstvé{i}") for i in range(20)],
+        ])
+    finally:
+        db.close()
+
+    words = {item["original_word"] for item in _session(client)}
+    assert words == {"due"} | {f"fresh{i}" for i in range(SESSION_SIZE - 1)}
+
+
+def test_dashboard_tells_how_many_words_were_done_today(client, db_factory):
+    """Dnes podľa toho ukáže „hotovo" po jednej dávke."""
+    email = "srs-cards@example.com"
+    _login(client, email)
+    db = db_factory()
+    try:
+        _set(db, _user(db, email).id, words=[("a", "1"), ("b", "2"), ("c", "3")])
+    finally:
+        db.close()
+
+    items = _session(client)
+    client.post("/api/v1/words/test/submit",
+                json=[{"word_id": item["id"], "is_correct": i == 0} for i, item in enumerate(items)])
+
+    assert client.get("/api/dashboard").json()["stats"]["activity"][-1]["cards"] == 3
