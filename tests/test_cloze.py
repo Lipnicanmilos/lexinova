@@ -140,7 +140,8 @@ PHRASES = [
 @pytest.mark.parametrize("headword, expected", [
     ("gate", False), ("to travel", False), ("der Hund", False), ("die einfache Fahrt", False),
     ("la tarjeta de embarque", False), ("Soy de Eslovaquia", True),
-    ("il bagaglio a mano", False), ("la carta d'imbarco", False), ("I love you", True),
+    ("il bagaglio a mano", False), ("la carta d'imbarco", False), ("le contrôle des passeports", False),
+    ("le siège côté hublot", True), ("I love you", True),
     ("look forward to", True), ("How long have you lived here?", True),
     ("I've just made it", True),          # apostrof slovo nedelí
 ])
@@ -352,3 +353,8 @@ def test_set_page_links_to_the_cloze_mode(client, db_factory):
     assert 'id="clozeBlocked"' in page and 'id="clozeFillBtn"' in page
     script = client.get("/static/js/page-category_words.js").text
     assert "function renderClozeTile" in script and "renderClozeTile();" in script
+
+
+def test_phrase_is_found_in_its_sentence_even_with_another_article():
+    parts = split_sentence("Je préfère un siège côté hublot.", "le siège côté hublot", whole_only=True)
+    assert parts == ("Je préfère un ", "siège côté hublot", ".")

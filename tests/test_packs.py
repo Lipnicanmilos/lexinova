@@ -41,7 +41,7 @@ def _packs(client):
 def test_every_topic_is_a_pack_in_every_language():
     slugs = {t["slug"] for t in TOPICS}
     assert {p.topic for p in PACKS.values() if p.language_from == "en"} == slugs
-    assert {key for key in PACKS} == {f"{lang}-{slug}" for lang in ("en", "de", "es", "it") for slug in slugs}
+    assert {key for key in PACKS} == {f"{lang}-{slug}" for lang in ("en", "de", "es", "it", "fr") for slug in slugs}
     for pack in PACKS.values():
         assert pack.key.startswith(pack.language_from + "-")
         assert all(len(w) <= 100 and len(t) <= 100 for w, t, _ in pack.words)
@@ -53,11 +53,11 @@ def test_words_with_articles_work_in_exercises(key):
     pools = ClozePools.from_headwords([w for w, _, _ in words])
     assert len({w for w, _, _ in words}) == len({t for _, t, _ in words}) == len(words)
     for word, translation, sentence in words:
-        assert sentence[-1] in ".?!" or word in ("Mit freundlichen Grüßen", "Un saludo", "Cordiali saluti")
-        bare = re.sub(r"^((der|die|das|sich|el|la|los|las|il|lo|i|gli|le) |l')", "", word).strip(".?¿")
+        assert sentence[-1] in ".?!" or word in ("Mit freundlichen Grüßen", "Un saludo", "Cordiali saluti", "Cordialement")
+        bare = re.sub(r"^((der|die|das|sich|el|la|los|las|il|lo|i|gli|le|les) |l')", "", word).strip(".?¿ ")
         assert re.search(rf"(?<!\w){re.escape(bare)}(?!\w)", sentence, re.IGNORECASE), word
         task = build_task(word, translation, sentence, None, pools)
-        assert task and task.hidden.lower() not in ("der", "die", "das", "sich", "el", "la", "los", "las", "il", "lo", "i", "gli", "le", "l"), word
+        assert task and task.hidden.lower() not in ("der", "die", "das", "sich", "el", "la", "los", "las", "il", "lo", "i", "gli", "le", "les", "l"), word
         assert len(task.options) == 4, word
 
 
@@ -72,13 +72,14 @@ def test_unchecked_languages_are_hidden(client):
 def test_languages_do_not_mix(client, monkeypatch):
     monkeypatch.setattr(packs_service, "HIDDEN_LANGUAGES", set())
     _login(client, "pack-langs@example.com")
-    ids = {_on(client, f"{lang}-v-hoteli") for lang in ("en", "de", "es", "it")}
-    assert len(ids) == 4
+    ids = {_on(client, f"{lang}-v-hoteli") for lang in ("en", "de", "es", "it", "fr")}
+    assert len(ids) == 5
     cards = client.get("/api/dashboard").json()["categories"]
-    assert {c["name"] for c in cards} == {"V hoteli", "V hoteli – nemčina", "V hoteli – španielčina", "V hoteli – taliančina"}
-    assert {g["language"] for g in client.get("/api/v1/packs").json()["groups"]} == {"en", "de", "es", "it"}
+    assert {c["name"] for c in cards} == {"V hoteli", "V hoteli – nemčina", "V hoteli – španielčina", "V hoteli – taliančina",
+                                          "V hoteli – francúzština"}
+    assert {g["language"] for g in client.get("/api/v1/packs").json()["groups"]} == {"en", "de", "es", "it", "fr"}
     words = client.get("/api/v1/learn/feed").json()
-    assert {w["language_from"] for w in words} == {"en", "de", "es", "it"}
+    assert {w["language_from"] for w in words} == {"en", "de", "es", "it", "fr"}
 
 
 def test_packs_need_login(client):

@@ -36,16 +36,16 @@ _PHRASE_GAP_MIN_LENGTH = 4
 _WORD_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")
 
 
-# Nemecký, španielsky a taliansky člen a „sich" k heslu patria, ale samy sa nevynechávajú:
+# Nemecký, španielsky, taliansky a francúzsky člen a „sich" k heslu patria, ale samy sa nevynechávajú:
 # vo vete by medzera padla na „die" namiesto podstatného mena. Len pred ďalším
 # slovom, anglické „to die" ostáva celé. Talianske „i" len malým, veľké „I" je
 # anglické zámeno („I love you").
 _LEADING_PARTICLE_RE = re.compile(
-    r"^(?:(?:(?i:der|die|das|sich|el|la|los|las|il|lo|gli|le)|i)\s+(?=\S)|(?i:l)['’](?=\w))"
+    r"^(?:(?:(?i:der|die|das|sich|el|la|los|las|il|lo|gli|le|les)|i)\s+(?=\S)|(?i:l)['’](?=\w))"
 )
 # Predložky, ktoré za členom len spájajú jeden pojem: „la tarjeta de embarque",
-# „il bagaglio a mano".
-_LINKING_WORDS = {"de", "di", "da", "a", "in"}
+# „il bagaglio a mano", „le contrôle des passeports".
+_LINKING_WORDS = {"de", "di", "da", "a", "in", "à", "des", "du", "en"}
 
 
 @dataclass
@@ -112,8 +112,9 @@ class ClozePools:
         return cls(headwords=list(headwords), plain=plain, gap_words=gaps)
 
 
-def _candidates(headword: str) -> list[str]:
-    """Čo sa vo vete hľadá: celé heslo, potom jeho slová od najdlhšieho.
+def _candidates(headword: str) -> tuple[list[str], list[str]]:
+    """Čo sa vo vete hľadá: celé heslo (aj bez člena) a potom jeho slová od
+    najdlhšieho.
 
     Heslo býva aj „to travel" alebo „the gate"; veta potom obsahuje len
     „travel". Zátvorky („go (went, gone)") sa zahadzujú celé.
@@ -121,14 +122,14 @@ def _candidates(headword: str) -> list[str]:
     cleaned = re.sub(r"\([^)]*\)", " ", headword or "")
     cleaned = " ".join(cleaned.split()).strip(" .,;:!?¡¿")
     if not cleaned:
-        return []
+        return [], []
     bare = _LEADING_PARTICLE_RE.sub("", cleaned)
     tokens = sorted(
         {t for t in re.findall(r"\w+", bare) if len(t) >= 3},
         key=lambda t: (-len(t), t),
     )
     whole = [cleaned] if bare == cleaned else [cleaned, bare]
-    return whole + [t for t in tokens if t not in whole]
+    return whole, [t for t in tokens if t not in whole]
 
 
 def split_sentence(
@@ -138,14 +139,13 @@ def split_sentence(
 
     `vynechané` je tvar presne tak, ako vo vete stojí — po odpovedi sa ukáže
     namiesto medzery, aj keď heslo je v základnom tvare. S `whole_only` sa
-    uzná len celé heslo v presnom znení (pre frázy: jedno jej slovo nájdené
+    uzná len celé heslo, nanajvýš bez člena (pre frázy: jedno jej slovo nájdené
     v inej vete by dalo medzeru na slovo a možnosti na celé frázy).
     """
     if not sentence:
         return None
-    candidates = _candidates(headword)
-    if whole_only:
-        candidates = candidates[:1]
+    whole, tokens = _candidates(headword)
+    candidates = whole if whole_only else whole + tokens
 
     def _split(match) -> Optional[tuple[str, str, str]]:
         before, after = sentence[: match.start()], sentence[match.end():]

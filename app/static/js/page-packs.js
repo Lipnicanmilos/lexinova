@@ -7,6 +7,7 @@ const PACK_LANGUAGES = {
     de: { sk: 'Nemčina', en: 'German' },
     es: { sk: 'Španielčina', en: 'Spanish' },
     it: { sk: 'Taliančina', en: 'Italian' },
+    fr: { sk: 'Francúzština', en: 'French' },
 };
 
 function packsLabel(n) {

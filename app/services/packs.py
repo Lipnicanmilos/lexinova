@@ -23,6 +23,7 @@ from app.models.user import User
 from app.models.word import Word, clean_example
 from app.services.pack_words_de import WORDS as GERMAN_WORDS
 from app.services.pack_words_es import WORDS as SPANISH_WORDS
+from app.services.pack_words_fr import WORDS as FRENCH_WORDS
 from app.services.pack_words_it import WORDS as ITALIAN_WORDS
 from app.services.seo_topics import get_topic
 
@@ -100,6 +101,7 @@ _LANGUAGES = [
     ("de", _maker("de", "nemčina", GERMAN_WORDS)),
     ("es", _maker("es", "španielčina", SPANISH_WORDS)),
     ("it", _maker("it", "taliančina", ITALIAN_WORDS)),
+    ("fr", _maker("fr", "francúzština", FRENCH_WORDS)),
 ]
 
 
@@ -114,7 +116,7 @@ PACKS = {pack.key: pack for *_, packs in GROUPS for pack in packs}
 # Jazyky, ktorých slová ešte neprešiel nikto, kto ten jazyk vie. Nedajú sa
 # zapnúť: sada sa vytvorí pri prvom zapnutí a neskoršia oprava by sa do nej
 # nepreniesla. Po kontrole stačí jazyk odtiaľto vyhodiť.
-HIDDEN_LANGUAGES = {"de", "es", "it"}
+HIDDEN_LANGUAGES = {"de", "es", "it", "fr"}
 
 
 def list_packs(db: Session, user_id: int) -> list[dict]:
