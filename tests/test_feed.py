@@ -1,7 +1,7 @@
 """Listovanie: slová, ktoré človek nevie, na posúvanie.
 
-Výber sa líši od učenia v jednom: berie aj slová, ktoré človek nevie, hoci majú
-termín až zajtra. Inak by chyba z dnešného učenia nebola práve tam, kde ju hľadá.
+Výber nejde podľa termínu ako učenie, ale podľa toho, či človek slovo vie. Chyba
+z dnešného učenia tu teda je hneď, známe slovo na opakovanie nie.
 """
 import io
 from datetime import timedelta
@@ -26,7 +26,7 @@ def _words(items):
     return sorted(item["original_word"] for item in items)
 
 
-def test_feed_has_new_due_and_unknown_words_but_not_known_ones(client, db_factory):
+def test_feed_has_only_words_you_do_not_know(client, db_factory):
     email = "feed-pick@example.com"
     _login(client, email)
     now = utcnow()
@@ -34,7 +34,8 @@ def test_feed_has_new_due_and_unknown_words_but_not_known_ones(client, db_factor
     try:
         _set(db, _user(db, email).id, words=[
             ("new", "nové"),
-            ("due", "na rade", {"box": 3, "due_at": now - timedelta(days=1), "knowledge_level": KnowledgeLevel.KNOW}),
+            ("due", "na rade", {"box": 1, "due_at": now - timedelta(days=1), "knowledge_level": KnowledgeLevel.DONT_KNOW}),
+            ("known due", "viem, na rade", {"box": 3, "due_at": now - timedelta(days=1), "knowledge_level": KnowledgeLevel.KNOW}),
             ("failed", "chyba", {"box": 1, "due_at": now + timedelta(days=1), "knowledge_level": KnowledgeLevel.DONT_KNOW}),
             ("known", "viem", {"box": 3, "due_at": now + timedelta(days=5), "knowledge_level": KnowledgeLevel.KNOW}),
         ])
@@ -75,7 +76,27 @@ def test_feed_has_an_end(client, db_factory):
     assert len(_feed(client)) == FEED_SIZE
 
 
-def test_known_word_leaves_the_feed_until_it_is_due(client, db_factory):
+def test_feed_mixes_the_sets_evenly(client, db_factory):
+    """Podľa termínu zaplnila dávku jedna veľká sada."""
+    email = "feed-mix@example.com"
+    _login(client, email)
+    db = db_factory()
+    try:
+        user_id = _user(db, email).id
+        _set(db, user_id, "Veľká", [(f"a{i}", f"s{i}") for i in range(FEED_SIZE + 5)])
+        _set(db, user_id, "Druhá", [(f"b{i}", f"s{i}") for i in range(FEED_SIZE + 5)])
+        _set(db, user_id, "Malá", [(f"c{i}", f"s{i}") for i in range(4)])
+    finally:
+        db.close()
+
+    words = _words(_feed(client))
+    counts = [sum(word.startswith(letter) for word in words) for letter in "abc"]
+    assert counts == [18, 18, 4]
+    # Posunutie nič nezapisuje, takže ďalšie listovanie musí priniesť iné slová.
+    assert any(_words(_feed(client)) != words for _ in range(3))
+
+
+def test_known_word_leaves_the_feed(client, db_factory):
     """Dvojité klepnutie ide cez /test/submit. Slovo pred termínom sa neposunie,
     ale z listovania zmizne."""
     email = "feed-know@example.com"

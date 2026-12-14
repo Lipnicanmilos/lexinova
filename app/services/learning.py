@@ -148,13 +148,9 @@ def _null_first(column):
     return case((column.is_(None), 0), else_=1)
 
 
-def _waiting(model, now: datetime, weak: bool):
-    """Čo je na rade. `weak` pridá slová, ktoré človek nevie, hoci majú termín až
-    zajtra: chyba z dnešného učenia je presne to, čo si chce prelistovať."""
-    conditions = [model.due_at <= now, model.due_at.is_(None)]
-    if weak:
-        conditions.append(model.knowledge_level != KnowledgeLevel.KNOW)
-    return or_(*conditions)
+def _waiting(model, now: datetime):
+    """Čo je na rade."""
+    return or_(model.due_at <= now, model.due_at.is_(None))
 
 
 def _due_and_new(query, model, size: int):
@@ -171,8 +167,7 @@ def _due_and_new(query, model, size: int):
 
 def select_entries(
     db: Session, user: User, scope: Scope, extra: bool = False,
-    size: int = SESSION_SIZE, now: Optional[datetime] = None, weak: bool = False,
-    min_new: int = 0,
+    size: int = SESSION_SIZE, now: Optional[datetime] = None, min_new: int = 0,
 ) -> list:
     """Slová do jedného učenia.
 
@@ -189,7 +184,7 @@ def select_entries(
         if extra:
             query = query.order_by(_null_first(Word.last_tested), Word.last_tested, Word.id).limit(size)
         else:
-            query = _due_and_new(query.filter(_waiting(Word, now, weak)), Word, size)
+            query = _due_and_new(query.filter(_waiting(Word, now)), Word, size)
         for word in query.all():
             entries.append(Entry(word, word.box or 0, word.due_at, word.last_tested))
 
@@ -200,7 +195,7 @@ def select_entries(
                 _null_first(WordProgress.last_tested), WordProgress.last_tested, Word.id
             ).limit(size)
         else:
-            query = _due_and_new(query.filter(_waiting(WordProgress, now, weak)), WordProgress, size)
+            query = _due_and_new(query.filter(_waiting(WordProgress, now)), WordProgress, size)
         for word, progress in query.all():
             entries.append(Entry(
                 word,
@@ -364,13 +359,40 @@ def build_session(
     return mix_exercises(items, rng)
 
 
-def build_feed(db: Session, user: User, category_id: Optional[int] = None, rng=random) -> list:
-    """Slová na prelistovanie: čo je na rade a čo človek nevie, bez úloh.
+def _unknown_entries(db: Session, user: User, scope: Scope, size: int, rng) -> list:
+    """Slová, ktoré človek nevie: náhodne a z každej sady rovnakým dielom.
 
+    Podľa termínu by dávku zaplnila jedna sada a posunutie nič nezapisuje, takže
+    by sa dookola ukazovali tie isté. Poradie v rámci sady dá databáza, aby sa
+    neťahali všetky slová: najprv prvé z každej sady, potom druhé z každej."""
+    turn = func.row_number().over(partition_by=Word.category_id, order_by=func.random())
+
+    def unknown(model):
+        return or_(model.knowledge_level.is_(None), model.knowledge_level != KnowledgeLevel.KNOW)
+
+    picked = []
+    if _has_own(scope):
+        query = _own_filter(db.query(Word, turn.label("turn")), user.id, scope).filter(unknown(Word))
+        picked += [(number, Entry(word, word.box or 0, word.due_at, word.last_tested))
+                   for word, number in query.order_by("turn").limit(size)]
+    if scope.class_ids:
+        query = _class_join(db.query(Word, turn.label("turn")), user.id, scope).filter(unknown(WordProgress))
+        # Listovanie pokrok nepotrebuje, kartu tvorí len slovo.
+        picked += [(number, Entry(word, 0, None, None))
+                   for word, number in query.order_by("turn").limit(size)]
+    rng.shuffle(picked)
+    picked.sort(key=lambda pair: pair[0])
+    return [entry for _, entry in picked[:size]]
+
+
+def build_feed(db: Session, user: User, category_id: Optional[int] = None, rng=random) -> list:
+    """Slová na prelistovanie: len tie, ktoré človek nevie, bez úloh.
+
+    Na termíne nezáleží. Známe slovo, ktorému prišiel čas na opakovanie, patrí
+    do učenia; tu by vyzeralo, že dvojité klepnutie („Viem") nič neurobilo.
     Na rozdiel od učenia sa sada, kde všetko vie, neprepne na učenie navyše:
     prázdne listovanie znamená „nič také tu nemáš"."""
     scope = category_scope(db, user, category_id) if category_id else user_scope(db, user)
-    entries = select_entries(db, user, scope, size=FEED_SIZE, weak=True)
-    items = [build_item(entry, None) for entry in entries]
+    items = [build_item(entry, None) for entry in _unknown_entries(db, user, scope, FEED_SIZE, rng)]
     rng.shuffle(items)
     return items
