@@ -44,6 +44,8 @@
         }
         /* Počas učenia patrí celá plocha učeniu, ako na /ucenie. */
         body.lesson { display: block; padding: 0; }
+        /* Kým je dole lišta o cookies, učenie končí nad ňou — inak by kryla „Ďalej“. */
+        body.lesson, body.lesson .learn { min-height: calc(100vh - var(--cookie-h, 0px)); min-height: calc(100dvh - var(--cookie-h, 0px)); }
 
         /* Obrazovka so zadaním témy */
         .topic-form { display: grid; gap: .85rem; margin-top: 1.4rem; }

@@ -1,4 +1,6 @@
 """Verejné stránky, security hlavičky a self-hostované fonty."""
+from pathlib import Path
+
 import pytest
 
 PUBLIC_PAGES = ["/", "/login", "/register", "/demo", "/privacy", "/terms", "/forgot-password"]
@@ -93,3 +95,21 @@ def test_auth_na_www_sa_nepresmeruje(client):
     )
 
     assert r.status_code != 301
+
+
+# Obrazovky po prihlásení majú dole hlavné tlačidlá; lišta o cookies ich prekrývala.
+APP_TEMPLATES = [
+    "category_words", "classes", "dashboard", "feed", "flashcard_test", "learn", "profile",
+    "repeat", "sets", "set_new", "stats", "tutor", "wordsearch",
+]
+
+
+@pytest.mark.parametrize("name", APP_TEMPLATES)
+def test_app_screens_have_no_cookie_bar(name):
+    html = (Path(__file__).parent.parent / "app" / "templates" / f"{name}.html").read_text(encoding="utf-8")
+    assert "cookie-notice.js" not in html
+
+
+@pytest.mark.parametrize("path", PUBLIC_PAGES)
+def test_public_pages_keep_cookie_bar(client, path):
+    assert "cookie-notice.js" in client.get(path).text
