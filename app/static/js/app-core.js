@@ -83,19 +83,20 @@ function applyOfflineUser(offline) {
 }
 
 /* ── ZÁMOK FREE ÚČTU ──
-   Free účet má odomknutú len najnovšiu vlastnú sadu, sady triedy vždy.
-   Rovnaké pravidlo vynucuje server (_check_category_access) — zamknutý
-   test vráti späť na Dnes, preto naň odtiaľto neodkazujeme. */
-function newestOwnCategoryId(categories) {
-    let newest = null;
-    categories.forEach(c => {
-        if (c.from_class) return;
-        if (!newest || new Date(c.created_at || 0) > new Date(newest.created_at || 0)) newest = c;
-    });
-    return newest?.id ?? null;
+   Free účet má odomknutých päť najnovších vlastných sád, sady triedy vždy.
+   Viac ich má len ten, komu skončilo PLUS. Rovnaké pravidlo vynucuje server
+   (unlocked_own_category_ids v services/limits.py) — zamknutý test vráti späť
+   na Dnes, preto naň odtiaľto neodkazujeme. */
+const FREE_SETS = 5;
+function unlockedOwnIds(categories) {
+    return categories
+        .filter(c => !c.from_class)
+        .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0) || b.id - a.id)
+        .slice(0, FREE_SETS)
+        .map(c => c.id);
 }
-function isCategoryLocked(c, newestOwnId) {
-    return !currentUserIsPlus && !c.from_class && c.id !== newestOwnId;
+function isCategoryLocked(c, unlockedIds) {
+    return !currentUserIsPlus && !c.from_class && !unlockedIds.includes(c.id);
 }
 function unknownCount(c) {
     return (c.level_counts?.dont_know || 0) + (c.level_counts?.learning || 0);

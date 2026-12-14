@@ -89,8 +89,7 @@ def test_pridavanie_slov_je_zbalene_len_ked_sada_uz_ma_slova(client):
     Prázdna sada ich má otvorené — tam je pridanie slov to hlavné.
     """
     _login(client, "pct4@example.com")
-    # Jedna sada v dvoch stavoch: free účet má odomknutú len najnovšiu sadu,
-    # takže druhá kategória by tú prvú zamkla a stránka by presmerovala.
+    # Jedna sada v dvoch stavoch.
     category_id = _category(client)
 
     empty_page = client.get(f"/category/{category_id}/words").text

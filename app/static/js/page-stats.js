@@ -70,10 +70,10 @@ function renderStats(stats) {
             : { success: 'accuracy', words: 'words', practice: 'Practice' };
         // Kým kategórie nedobehli, zámok nepoznáme — sadu berieme ako odomknutú
         // a displayCategories() panel prekreslí.
-        const newestOwnId = newestOwnCategoryId(allCategories);
+        const unlockedIds = unlockedOwnIds(allCategories);
         const locked = id => {
             const cat = allCategories.find(c => c.id === id);
-            return cat ? isCategoryLocked(cat, newestOwnId) : false;
+            return cat ? isCategoryLocked(cat, unlockedIds) : false;
         };
         list.innerHTML = items.map(c => `
             <li>

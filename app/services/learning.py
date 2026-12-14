@@ -24,6 +24,7 @@ from app.models.user import User
 from app.models.word import KnowledgeLevel, Word
 from app.models.word_progress import WordProgress
 from app.services.cloze import ClozePools, build_task, is_phrase, pick_options
+from app.services.limits import unlocked_own_category_ids
 from app.utils import utcnow
 
 # Koľko slov má jedno učenie (asi štyri minúty).
@@ -64,23 +65,12 @@ def _class_category_ids(db: Session, user_id: int) -> list:
     return [row[0] for row in rows]
 
 
-def _newest_own_category_id(db: Session, user_id: int) -> Optional[int]:
-    row = (
-        db.query(Category.id)
-        .filter(Category.user_id == user_id)
-        .order_by(Category.created_at.desc())
-        .first()
-    )
-    return row[0] if row else None
-
-
 def user_scope(db: Session, user: User) -> Scope:
-    """Všetko, čo sa používateľ smie učiť. Free účet má odomknutú len najnovšiu
-    vlastnú sadu, sady triedy vždy — rovnako ako `_check_category_access`."""
+    """Všetko, čo sa používateľ smie učiť. Free účet má odomknutých päť
+    najnovších vlastných sád, sady triedy vždy — rovnako ako `_check_category_access`."""
     own_ids = None
     if not user.is_plus:
-        newest = _newest_own_category_id(db, user.id)
-        own_ids = [newest] if newest is not None else []
+        own_ids = unlocked_own_category_ids(db, user.id)
     return Scope(own_ids=own_ids, class_ids=_class_category_ids(db, user.id))
 
 
@@ -90,7 +80,7 @@ def category_scope(db: Session, user: User, category_id: int) -> Scope:
     if owner is None:
         raise HTTPException(status_code=404, detail="Category not found")
     if owner[0] == user.id:
-        if not user.is_plus and _newest_own_category_id(db, user.id) != category_id:
+        if not user.is_plus and category_id not in unlocked_own_category_ids(db, user.id):
             raise HTTPException(status_code=403, detail="Táto sada je zamknutá. Odomkne ju PLUS.")
         return Scope(own_ids=[category_id], class_ids=[])
     if category_id not in _class_category_ids(db, user.id):

@@ -11,6 +11,7 @@ import pytest
 from app.models.word import KnowledgeLevel, Word
 from app.models.word_progress import WordProgress
 from app.services.learning import FEED_SIZE
+from app.services.limits import CATEGORY_LIMIT_FREE
 from app.utils import utcnow
 from tests.test_learning import _class_with_set, _login, _set, _user
 
@@ -119,7 +120,7 @@ def test_set_where_everything_is_known_stays_empty(client, db_factory):
     assert _feed(client, category_id=category_id) == []
 
 
-def test_free_account_browses_only_the_unlocked_set(client, db_factory):
+def test_free_account_browses_only_the_unlocked_sets(client, db_factory):
     email = "feed-lock@example.com"
     _login(client, email)
     now = utcnow()
@@ -127,11 +128,13 @@ def test_free_account_browses_only_the_unlocked_set(client, db_factory):
     try:
         user_id = _user(db, email).id
         locked = _set(db, user_id, "Stará", [("old", "staré")], created=now - timedelta(days=9))
-        _set(db, user_id, "Nová", [("fresh", "čerstvé")], created=now)
+        for i in range(CATEGORY_LIMIT_FREE):
+            _set(db, user_id, f"Nová {i}", [(f"fresh{i}", f"čerstvé{i}")], created=now - timedelta(hours=i))
     finally:
         db.close()
 
-    assert _words(_feed(client)) == ["fresh"]
+    fresh = {f"fresh{i}" for i in range(CATEGORY_LIMIT_FREE)}
+    assert set(_words(_feed(client))) == fresh
     assert client.get("/api/v1/learn/feed", params={"category_id": locked}).status_code == 403
 
 

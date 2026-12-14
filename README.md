@@ -273,7 +273,7 @@ Pokrývajú: načítanie verejných stránok, security hlavičky, self-hostovan�
 8. zmazanie kategórie cez kôš · premenovanie cez ceruzku · zmena hesla na `/profile` + re-login
 9. zmazanie účtu a kontrola, že sa ním už nedá prihlásiť (upratanie po sebe)
 
-> ⚠️ **Poradie krokov je záväzné:** flashcard/import/limity musia bežať **pred** AI krokmi — Free účet má na serveri odomknutú len najnovšiu kategóriu (staršie presmerujú na dashboard). AI kroky sú nedeterministické, preto sa overuje len *že pribudla nová kategória*, nie konkrétne slová.
+> ⚠️ **Poradie krokov je záväzné:** flashcard/import/limity musia bežať **pred** AI krokmi — Free účet má limit 5 kategórií (toľko najnovších má aj odomknutých) a AI kroky ich časť minú. AI kroky sú nedeterministické, preto sa overuje len *že pribudla nová kategória*, nie konkrétne slová.
 
 **Odolnosť voči spadnutým behom:** ak z predošlého (prerušeného) behu zostal testovací účet, skript sa ním najprv prihlási (skúsi pôvodné aj zmenené heslo), zmaže ho a registráciu zopakuje.
 

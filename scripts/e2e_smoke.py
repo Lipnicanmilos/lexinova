@@ -28,9 +28,9 @@ Otvorí viditeľný Chromium prehliadač a preklikaním overí:
  22. /profile → Zmazať účet → potvrdí (upratanie po sebe)
  23. Overí, že prihlásenie zmazaným účtom už neprejde
 
-POZOR na poradie: kroky 12–15 musia bežať PRED AI krokmi — Free účet má na
-serveri odomknutú len najnovšiu kategóriu (staršie presmerujú na dashboard,
-pozri _check_category_access v app/routers/pages.py).
+POZOR na poradie: kroky 12–15 bežia PRED AI krokmi, aby nezáviseli od toho,
+koľko kategórií AI pridá (Free účet má limit 5 a toľko ich má aj odomknutých,
+pozri unlocked_own_category_ids v app/services/limits.py).
 
 Rýchly variant (--quick): len účtový tok (kroky 1–5 + zmazanie + kontrola).
 
@@ -506,7 +506,7 @@ def _make_limit_xlsx(directory: Path) -> Path:
 
 def check_word_limit(page, category_id: int) -> None:
     """Free limit slov: import sa zastaví presne na 30, 31. slovo → chyba.
-    Musí bežať PRED AI krokmi (kategória potom už nie je najnovšia = zamknutá)."""
+    Beží PRED AI krokmi, aby nezáležalo na tom, koľko kategórií pridajú."""
     page.goto(f"{BASE_URL}/category/{category_id}/words")
     page.wait_for_load_state("networkidle")
     with tempfile.TemporaryDirectory() as tmp:

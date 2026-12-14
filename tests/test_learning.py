@@ -16,6 +16,7 @@ from app.models.user import User
 from app.models.word import KnowledgeLevel, Word
 from app.models.word_progress import WordProgress
 from app.services.learning import CARD, CHOICE, CLOZE, LISTEN, SESSION_SIZE, pick_exercise
+from app.services.limits import CATEGORY_LIMIT_FREE
 from app.services.srs import BOX_INTERVAL_DAYS, MAX_BOX, apply_answer, apply_manual_level
 from app.utils import utcnow
 
@@ -190,7 +191,7 @@ def test_session_is_capped_and_takes_the_oldest_due_first(client, db_factory):
     assert words == {f"word{i}" for i in range(5, SESSION_SIZE + 5)}
 
 
-def test_free_account_learns_only_from_the_unlocked_set(client, db_factory):
+def test_free_account_learns_only_from_the_unlocked_sets(client, db_factory):
     """Výber naprieč sadami nesmie obísť zámok free účtu."""
     email = "srs-lock@example.com"
     _login(client, email)
@@ -199,13 +200,15 @@ def test_free_account_learns_only_from_the_unlocked_set(client, db_factory):
         user_id = _user(db, email).id
         now = utcnow()
         locked = _set(db, user_id, "Stará", [("old", "staré")], created=now - timedelta(days=9))
-        _set(db, user_id, "Nová", [("fresh", "čerstvé")], created=now)
+        for i in range(CATEGORY_LIMIT_FREE):
+            _set(db, user_id, f"Nová {i}", [(f"fresh{i}", f"čerstvé{i}")], created=now - timedelta(hours=i))
     finally:
         db.close()
 
-    assert [item["original_word"] for item in _session(client)] == ["fresh"]
+    fresh = {f"fresh{i}" for i in range(CATEGORY_LIMIT_FREE)}
+    assert {item["original_word"] for item in _session(client)} == fresh
     assert client.get("/api/v1/learn/session", params={"category_id": locked}).status_code == 403
-    assert client.get("/api/dashboard", params={"today": 1}).json()["today"]["new"] == 1
+    assert client.get("/api/dashboard", params={"today": 1}).json()["today"]["new"] == CATEGORY_LIMIT_FREE
 
 
 def test_plus_account_learns_across_all_sets(client, db_factory):

@@ -47,12 +47,12 @@ function displayCategories(categories) {
     const classLabel = currentLang === 'sk' ? 'Trieda' : 'Class';
 
     categories.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-    const newestOwnId = newestOwnCategoryId(categories);
+    const unlockedIds = unlockedOwnIds(categories);
 
     document.body.classList.toggle('no-sets', categoriesFromServer && !categories.length);
 
     list.innerHTML = categories.map(c => {
-        const locked = isCategoryLocked(c, newestOwnId);
+        const locked = isCategoryLocked(c, unlockedIds);
         const total = c.total_words || 0;
         const known = c.level_counts?.know || 0;
         const name = escapeHtml(c.name);
@@ -96,8 +96,8 @@ function handleCategoryClick(e, id, locked) {
     // Zamknutá karta predtým na klik nereagovala vôbec — nebolo jasné,
     // či je to chyba alebo zámer.
     showMessage(currentLang === 'sk'
-        ? 'Free účet má odomknutú len najnovšiu sadu. Ostatné odomkne PLUS.'
-        : 'The free plan keeps only your newest set unlocked. PLUS unlocks the rest.', 'error');
+        ? `Bez PLUS máš odomknutých ${FREE_SETS} najnovších sád. Staršie odomkne PLUS.`
+        : `Without PLUS your ${FREE_SETS} newest sets are unlocked. PLUS unlocks the older ones.`, 'error');
 }
 
     /* ── MODALS ── */

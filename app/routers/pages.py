@@ -18,6 +18,7 @@ from app.models.user import User
 from app.models.word import Word
 from app.routers.localization import get_language
 from app.services.i18n_html import localize
+from app.services.limits import unlocked_own_category_ids
 from app.services.runtime import APP_VERSION, STATIC_DIR, templates
 from app.services.seo_topics import TOPICS, get_topic, related_topics
 from app.services.stats_service import (
@@ -163,7 +164,7 @@ def _check_category_access(
 ):
     """Vráti (category, is_owner, redirect).
 
-    Vlastné kategórie: free lock „len najnovšia" ako doteraz. Sady triedy
+    Vlastné kategórie: Free účet má odomknutých päť najnovších. Sady triedy
     (cudzia kategória, člen triedy) sú prístupné vždy a lock ich neblokuje.
     """
     category = (
@@ -183,15 +184,8 @@ def _check_category_access(
             return class_category, False, None
         return None, False, RedirectResponse(url="/dashboard", status_code=303)
 
-    if not is_plus_user:
-        newest_category = (
-            db.query(Category)
-            .filter(Category.user_id == user_id)
-            .order_by(Category.created_at.desc())
-            .first()
-        )
-        if newest_category and newest_category.id != category_id:
-            return None, False, RedirectResponse(url="/dashboard", status_code=303)
+    if not is_plus_user and category_id not in unlocked_own_category_ids(db, user_id):
+        return None, False, RedirectResponse(url="/dashboard", status_code=303)
 
     return category, True, None
 

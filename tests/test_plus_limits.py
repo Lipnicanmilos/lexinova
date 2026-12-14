@@ -1,9 +1,13 @@
 """Fáza 5 — PLUS benefity: denný AI limit, limit slov na kategóriu, PLUS štatistiky."""
 
+from datetime import timedelta
+
+from app.models.category import Category
 from app.models.user import User
 from app.models.word import Word
 from app.services import limits
-from app.services.limits import WORD_LIMIT_FREE, AI_DAILY_LIMIT_FREE
+from app.services.limits import AI_DAILY_LIMIT_FREE, CATEGORY_LIMIT_FREE, WORD_LIMIT_FREE
+from app.utils import utcnow
 
 
 def _user_by_email(db_factory, email):
@@ -136,3 +140,62 @@ def test_ai_daily_limit_is_configurable_by_env(monkeypatch):
     assert limits._env_int("AI_DAILY_LIMIT_FREE", 3) == 3
     monkeypatch.setenv("AI_DAILY_LIMIT_FREE", "0")
     assert limits._env_int("AI_DAILY_LIMIT_FREE", 3) == 1
+
+
+# ── Odomknuté sady bez PLUS ──
+
+def _seed_sets(db_factory, user_id, n):
+    """Vráti id sád od najstaršej po najnovšiu."""
+    db = db_factory()
+    try:
+        sets = [Category(name=f"Sada {i}", user_id=user_id, created_at=utcnow() - timedelta(days=n - i))
+                for i in range(n)]
+        db.add_all(sets)
+        db.commit()
+        return [s.id for s in sets]
+    finally:
+        db.close()
+
+
+def test_free_account_opens_all_five_sets(client, db_factory):
+    """Cenník sľubuje 5 kategórií. Odomknutá bola len najnovšia, takže druhá
+    sada pripravila človeka o prvú."""
+    email = "five@example.com"
+    client.post("/api/v1/register", json={"email": email, "password": "Abcdef12"})
+    client.post("/api/v1/login", json={"email": email, "password": "Abcdef12"})
+    ids = _seed_sets(db_factory, _user_by_email(db_factory, email).id, CATEGORY_LIMIT_FREE)
+
+    for category_id in ids:
+        res = client.get(f"/category/{category_id}/words", follow_redirects=False)
+        assert res.status_code == 200, category_id
+
+
+def test_older_sets_lock_after_plus_ends(client, db_factory):
+    email = "expired@example.com"
+    client.post("/api/v1/register", json={"email": email, "password": "Abcdef12"})
+    client.post("/api/v1/login", json={"email": email, "password": "Abcdef12"})
+    oldest, *rest = _seed_sets(db_factory, _user_by_email(db_factory, email).id, CATEGORY_LIMIT_FREE + 1)
+
+    def opens(category_id):
+        return client.get(f"/category/{category_id}/words", follow_redirects=False).status_code == 200
+
+    assert not opens(oldest)
+    assert all(opens(category_id) for category_id in rest)
+
+    _set_plus(db_factory, email)
+    assert opens(oldest)
+
+
+def test_browser_unlocks_as_many_sets_as_the_server(client):
+    script = client.get("/static/js/app-core.js").text
+    assert f"const FREE_SETS = {CATEGORY_LIMIT_FREE};" in script
+
+
+def test_pricing_matches_the_limits(client):
+    sk = client.get("/pricing").text
+    en = client.get("/en/pricing").text
+    assert f"<strong>{CATEGORY_LIMIT_FREE} kategórií</strong>" in sk
+    # Odpoveď o zrušení PLUS je v texte aj v dátach pre Google.
+    assert sk.count(f"z {CATEGORY_LIMIT_FREE} najnovších kategórií") == 2
+    assert en.count(f"your {CATEGORY_LIMIT_FREE} newest categories") == 2
+    assert "Lexi s pamäťou" in sk and "Lexi with memory" in en

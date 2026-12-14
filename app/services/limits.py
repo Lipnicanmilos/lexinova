@@ -2,6 +2,8 @@
 
 - Free: max CATEGORY_LIMIT_FREE kategórií, WORD_LIMIT_FREE slov/kategóriu,
   AI_DAILY_LIMIT_FREE AI generovaní za deň (prompt + fotka spolu).
+  Učiť sa dá z CATEGORY_LIMIT_FREE najnovších sád. Viac ich má len ten, komu
+  skončilo PLUS — staršie sa mu zamknú, ale nezmažú.
 - PLUS: všetko neobmedzene.
 """
 import os
@@ -10,6 +12,7 @@ from typing import Optional
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.models.category import Category
 from app.models.user import User
 from app.utils import utcnow
 
@@ -25,6 +28,20 @@ CATEGORY_LIMIT_FREE = 5
 WORD_LIMIT_FREE = 30
 # Dá sa meniť premennou na Cloud Rune bez zmeny kódu (načíta sa pri štarte).
 AI_DAILY_LIMIT_FREE = _env_int("AI_DAILY_LIMIT_FREE", 3)
+
+
+def unlocked_own_category_ids(db: Session, user_id: int) -> list[int]:
+    """Vlastné sady, z ktorých sa smie učiť Free účet, od najnovšej.
+
+    To isté pravidlo má prehliadač v app-core.js (`unlockedOwnIds`)."""
+    rows = (
+        db.query(Category.id)
+        .filter(Category.user_id == user_id)
+        .order_by(Category.created_at.desc(), Category.id.desc())
+        .limit(CATEGORY_LIMIT_FREE)
+        .all()
+    )
+    return [row[0] for row in rows]
 
 
 def word_limit_for(user: User) -> Optional[int]:

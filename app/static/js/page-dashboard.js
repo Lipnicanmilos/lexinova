@@ -54,8 +54,8 @@ async function prefetchAllWords(categories) {
    koľko jej je. „Hotovo" neznamená, že došli nové slová: keď nič nie je na rade
    a dnes sa už učilo, je pokoj — inak by 200-slovná sada nedala nikdy hotovo. */
 function hasOpenWords() {
-    const newestOwnId = newestOwnCategoryId(allCategories);
-    return allCategories.some(c => !isCategoryLocked(c, newestOwnId) && c.total_words > 0);
+    const unlockedIds = unlockedOwnIds(allCategories);
+    return allCategories.some(c => !isCategoryLocked(c, unlockedIds) && c.total_words > 0);
 }
 
 function learnedToday(stats) {
