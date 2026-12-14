@@ -233,7 +233,7 @@ le mal de gorge | bolesť hrdla | Depuis hier, j'ai un mal de gorge terrible.
 le mal de tête | bolesť hlavy | Ce bruit me donne un mal de tête.
 la fièvre | horúčka | L'enfant a beaucoup de fièvre.
 la toux | kašeľ | La toux ne passe pas.
-l'éruption | vyrážka | L'éruption sur la peau me démange.
+l'éruption cutanée | vyrážka | L'éruption cutanée me démange.
 l'ordonnance | recept (na lieky) | Pour ce médicament, il faut une ordonnance.
 la pharmacie | lekáreň | La pharmacie est ouverte jusqu'à huit heures.
 l'antidouleur | liek proti bolesti | Prenez un antidouleur.
@@ -261,7 +261,7 @@ la jupe | sukňa | La jupe est trop courte.
 aller bien | pristať (sedieť) | Le bleu doit aller bien avec tes yeux.
 serré | úzky, tesný | Le pull est trop serré.
 large | voľný (široký) | Le manteau est trop large.
-porter | mať na sebe (nosiť) | Au bureau, il ne faut pas porter de cravate.
+porter | mať na sebe (nosiť) | Au bureau, je dois porter une cravate.
 se changer | prezliecť sa | Il va se changer avant de sortir.
 le manteau | kabát | En hiver, je porte un long manteau.
 la ceinture | opasok | Sans ceinture, mon pantalon tombe.

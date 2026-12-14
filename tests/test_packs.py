@@ -76,8 +76,7 @@ def test_chinese_words_work_in_exercises(key):
         assert len(task.options) == 4 and word in task.options, word
 
 
-def test_chinese_pack_keeps_sentence_translation(client, monkeypatch):
-    monkeypatch.setattr(packs_service, "HIDDEN_LANGUAGES", set())
+def test_chinese_pack_keeps_sentence_translation(client):
     _login(client, "pack-zh@example.com")
     _on(client, "zh-v-hoteli")
     [word] = [w for w in client.get("/api/v1/learn/feed").json() if w["original_word"] == "电梯 (diàntī)"]
@@ -85,16 +84,17 @@ def test_chinese_pack_keeps_sentence_translation(client, monkeypatch):
     assert word["example_translation"] == "Výťah je vľavo."
 
 
-def test_unchecked_languages_are_hidden(client):
+def test_unchecked_languages_are_hidden(client, monkeypatch):
     _login(client, "pack-hidden@example.com")
     shown = {g["language"] for g in client.get("/api/v1/packs").json()["groups"]}
-    assert "en" in shown and not shown & packs_service.HIDDEN_LANGUAGES
-    for language in packs_service.HIDDEN_LANGUAGES:
-        assert client.put(f"/api/v1/packs/{language}-v-hoteli").status_code == 404
+    assert shown == {"en", "de", "es", "it", "fr", "zh"}
+    monkeypatch.setattr(packs_service, "HIDDEN_LANGUAGES", {"de"})
+    shown = {g["language"] for g in client.get("/api/v1/packs").json()["groups"]}
+    assert shown == {"en", "es", "it", "fr", "zh"}
+    assert client.put("/api/v1/packs/de-v-hoteli").status_code == 404
 
 
-def test_languages_do_not_mix(client, monkeypatch):
-    monkeypatch.setattr(packs_service, "HIDDEN_LANGUAGES", set())
+def test_languages_do_not_mix(client):
     _login(client, "pack-langs@example.com")
     ids = {_on(client, f"{lang}-v-hoteli") for lang in ("en", "de", "es", "it", "fr", "zh")}
     assert len(ids) == 6

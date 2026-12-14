@@ -339,7 +339,7 @@ die Erfahrung | skúsenosť | Haben Sie Erfahrung im Verkauf?
 die Kenntnisse | znalosti | Ihre Kenntnisse in Englisch sind sehr gut.
 die Stärke | silná stránka | Meine größte Stärke ist Geduld.
 die Schwäche | slabá stránka | Nennen Sie bitte eine Schwäche.
-die Ausbildung | odborné vzdelanie (vyučenie) | Er hat eine Ausbildung als Koch gemacht.
+die Ausbildung | odborné vzdelanie (vyučenie) | Er hat eine Ausbildung zum Koch gemacht.
 die Kündigungsfrist | výpovedná lehota | Die Kündigungsfrist beträgt zwei Monate.
 die Gehaltsvorstellung | platová predstava | Was ist Ihre Gehaltsvorstellung?
 das Vorstellungsgespräch | pracovný pohovor | Morgen habe ich ein Vorstellungsgespräch.

@@ -195,7 +195,7 @@ _TEXT = {
 阵雨 | zhènyǔ | prehánka | 下午有阵雨。 | Popoludní budú prehánky.
 暴雨 | bàoyǔ | lejak | 昨天下了一场暴雨。 | Včera bol lejak.
 打雷 | dǎléi | hrmieť | 孩子害怕打雷。 | Dieťa sa bojí, keď hrmí.
-闪电 | shǎndiàn | blesk | 你看见闪电了吗？ | Vidíš ten blesk?
+闪电 | shǎndiàn | blesk | 你看见闪电了吗？ | Videl si ten blesk?
 雾 | wù | hmla | 早上雾很大。 | Ráno bola hustá hmla.
 刮风 | guāfēng | fúkať (o vetre) | 今天刮风，很冷。 | Dnes fúka a je zima.
 台风 | táifēng | tajfún | 台风快来了。 | Blíži sa tajfún.
@@ -274,7 +274,7 @@ _TEXT = {
 """,
     "cas-a-datumy": """
 现在 | xiànzài | teraz | 现在几点？ | Koľko je teraz hodín?
-小时 | xiǎoshí | hodina (60 minút) | 这个电影有两个小时。 | Tento film má dve hodiny.
+小时 | xiǎoshí | hodina (60 minút) | 这部电影有两个小时。 | Tento film má dve hodiny.
 分钟 | fēnzhōng | minúta | 再等五分钟。 | Počkaj ešte päť minút.
 一刻 | yī kè | štvrťhodina | 现在八点一刻。 | Je osem hodín a pätnásť minút.
 半 | bàn | pol | 我们三点半见。 | Stretneme sa o pol štvrtej.
@@ -296,7 +296,7 @@ _TEXT = {
 一 | yī | jeden | 桌子上有一个苹果。 | Na stole je jedno jablko.
 二 | èr | dva (pri počítaní) | 二加三等于五。 | Dva plus tri je päť.
 两 | liǎng | dva (kusy, ľudia) | 我有两个孩子。 | Mám dve deti.
-三 | sān | tri | 我学了三年中文。 | Čínštinu sa učím tri roky.
+三 | sān | tri | 我学了三年中文了。 | Čínštinu sa učím tri roky.
 四 | sì | štyri | 一年有四个季节。 | Rok má štyri ročné obdobia.
 五 | wǔ | päť | 我们一周工作五天。 | Pracujeme päť dní v týždni.
 六 | liù | šesť | 我每天六点起床。 | Každý deň vstávam o šiestej.
@@ -551,7 +551,7 @@ _TEXT = {
 失望 | shīwàng | sklamaný | 我对结果很失望。 | Výsledok ma sklamal.
 骄傲 | jiāo'ào | hrdý | 我为你骄傲。 | Som na teba hrdý.
 累 | lèi | unavený | 下班以后我很累。 | Po práci bývam unavený.
-无聊 | wúliáo | nudný | 这个电影很无聊。 | Tento film je nudný.
+无聊 | wúliáo | nudný | 这部电影很无聊。 | Tento film je nudný.
 孤独 | gūdú | osamelý | 在新的城市，他觉得很孤独。 | V novom meste sa cíti osamelo.
 感谢 | gǎnxiè | ďakovať | 非常感谢你的帮助。 | Veľmi ti ďakujem za pomoc.
 爱 | ài | milovať | 我爱你。 | Milujem ťa.
