@@ -167,6 +167,7 @@
         .pack-icon.daily { background: #fbe700; }
         .pack-icon.work { background: #8fc3ff; }
         .pack-icon.school { background: #c9b2f5; }
+        .pack-icon.exam { background: #8fe0a8; }
         .pack-text { flex: 1; min-width: 0; }
         .pack-text a, .pack-text b { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; color: var(--text); text-decoration: none; }
         .pack-text a:hover { text-decoration: underline; }

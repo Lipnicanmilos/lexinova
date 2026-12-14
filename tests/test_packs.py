@@ -41,7 +41,8 @@ def _packs(client):
 def test_every_topic_is_a_pack_in_every_language():
     slugs = {t["slug"] for t in TOPICS}
     assert {p.topic for p in PACKS.values() if p.language_from == "en"} == slugs
-    assert {key for key in PACKS} == {f"{lang}-{slug}" for lang in ("en", "de", "es", "it", "fr", "zh") for slug in slugs}
+    shared = slugs - {"maturita"}  # maturita je len po anglicky
+    assert set(PACKS) == {"en-maturita"} | {f"{lang}-{slug}" for lang in ("en", "de", "es", "it", "fr", "zh") for slug in shared}
     for pack in PACKS.values():
         assert pack.key.startswith(pack.language_from + "-")
         assert all(len(w) <= 100 and len(t) <= 100 for w, t, *_ in pack.words)
@@ -59,6 +60,25 @@ def test_words_with_articles_work_in_exercises(key):
         task = build_task(word, translation, sentence, None, pools)
         assert task and task.hidden.lower() not in ("der", "die", "das", "sich", "el", "la", "los", "las", "il", "lo", "i", "gli", "le", "les", "l"), word
         assert len(task.options) == 4, word
+
+
+def test_exam_words_work_in_exercises():
+    words = PACKS["en-maturita"].words
+    pools = ClozePools.from_headwords([w for w, *_ in words])
+    assert len({w for w, *_ in words}) == len({t for _, t, _ in words}) == len(words) == 40
+    for word, translation, sentence in words:
+        task = build_task(word, translation, sentence, None, pools)
+        # Medzera je na celom hesle, nie na jednom slove z „on the one hand".
+        assert task and task.answer == word and len(task.options) == 4, word
+        assert task.hidden.lower().startswith(word.removeprefix("to ")[:-1]), (word, task.hidden)
+
+
+def test_exam_pack_opens_for_free_account(client):
+    _login(client, "pack-exam@example.com")
+    assert client.get("/api/v1/packs").json()["groups"][0]["id"] == "exam"
+    category_id = _on(client, "en-maturita")  # 40 slov, viac než limit vlastnej sady
+    assert client.get(f"/ucenie?category={category_id}", follow_redirects=False).status_code == 200
+    assert len(client.get("/api/v1/learn/feed").json()) == 40
 
 
 @pytest.mark.parametrize("key", [k for k in PACKS if k.startswith("zh-")])

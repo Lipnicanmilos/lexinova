@@ -344,6 +344,12 @@
         const next = new URLSearchParams(window.location.search).get('next');
         return (next && next.startsWith('/') && !next.startsWith('//')) ? next : '/dashboard';
     }
+    // Kto si to rozmyslí a prejde na druhý formulár, nesmie stratiť cieľ.
+    if (safeNextUrl() !== '/dashboard') {
+        document.querySelectorAll('a[href="/register"]').forEach(a => {
+            a.href = '/register?next=' + encodeURIComponent(safeNextUrl());
+        });
+    }
 
     /* ── MESSAGE ── */
     function showMsg(msg, type) {

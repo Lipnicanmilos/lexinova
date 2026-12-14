@@ -67,7 +67,14 @@
         .crumbs a:hover { color: var(--primary-ink); }
 
         h1 { font-size: clamp(1.8rem,4.5vw,2.6rem); margin-bottom: 1rem; }
-        .intro { color: var(--muted); font-size: 1.03rem; line-height: 1.75; margin-bottom: 2.25rem; }
+        .intro { color: var(--muted); font-size: 1.03rem; line-height: 1.75; margin-bottom: 1.5rem; }
+        .learn { margin-bottom: 2.25rem; }
+        .learn .note { color: var(--muted); font-size: .85rem; margin: .7rem 0 0; }
+        .learn-error { font-size: .9rem; margin: .7rem 0 0; }
+        .learn-error:empty { display: none; }
+        .learn .learn-error { color: var(--danger); }
+        .cta-band .learn-error { opacity: 1; }
+        [data-learn][aria-busy="true"] { opacity: .65; pointer-events: none; }
 
         .word-table { width: 100%; border-collapse: collapse; margin-bottom: 2rem; font-size: .94rem; }
         .word-table caption { text-align: left; font-size: .78rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding-bottom: .7rem; }
@@ -126,6 +133,15 @@
     <h1>{{ topic.title }}</h1>
     <p class="intro">{{ topic.intro }}</p>
 
+    {# Odkaz funguje aj bez skriptu: po registrácii sa človek vráti sem s ?ucit=1
+       a balíček sa zapne sám. Prihlásenému ho skript zapne hneď. #}
+    {% set register_url = '/register?next=/slovicka/' ~ topic.slug ~ '%3Fucit%3D1' %}
+    <div class="learn">
+        <a href="{{ register_url }}" class="btn btn-primary btn-lg" data-learn="hore">Učiť sa tieto slová</a>
+        <p class="note">Zadarmo, stačí e-mail alebo účet Google.</p>
+        <p class="learn-error" role="alert"></p>
+    </div>
+
     <table class="word-table">
         <caption>{{ topic.words|length }} slovíčok — kliknutím na 🔊 si vypočujete výslovnosť</caption>
         <thead>
@@ -157,8 +173,9 @@
 
     <div class="cta-band">
         <h2>Zapamätajte si ich natrvalo</h2>
-        <p>Prečítať zoznam nestačí. V LexiNove si z tejto témy spravíte sadu kartičiek a rozložené opakovanie vám ju pripomenie presne vtedy, keď hrozí, že ju zabudnete.</p>
-        <a href="/register" class="btn" onclick="window.lexiTrack('CTA registracia', { odkial: 'tema-{{ topic.slug }}' })">Vyskúšať zadarmo</a>
+        <p>Prečítať zoznam nestačí. V LexiNove máte túto tému pripravenú ako hotový balíček a rozložené opakovanie vám každé slovo pripomenie vtedy, keď hrozí, že ho zabudnete.</p>
+        <a href="{{ register_url }}" class="btn" data-learn="dole">Učiť sa tieto slová</a>
+        <p class="learn-error" role="alert"></p>
     </div>
 
     {% if related %}
@@ -177,6 +194,48 @@
         if (dark) { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('darkMode','false'); }
         else { document.documentElement.setAttribute('data-theme','dark'); localStorage.setItem('darkMode','true'); }
     });
+
+    /* „Učiť sa tieto slová": zapne balíček s touto témou a otvorí jeho učenie.
+       Či je človek prihlásený, povie až odpoveď servera, stránka samotná je pre
+       všetkých rovnaká. Neprihlásený ide na registráciu a vráti sa s ?ucit=1. */
+    const learnLinks = document.querySelectorAll('[data-learn]');
+    const setBusy = busy => learnLinks.forEach(a => a.setAttribute('aria-busy', busy));
+
+    async function learnTopic(link, afterLogin) {
+        const error = link.parentElement.querySelector('.learn-error');
+        error.textContent = '';
+        setBusy(true);
+        try {
+            const res = await fetch('/api/v1/packs/en-{{ topic.slug }}', { method: 'PUT' });
+            if (res.status === 401) {
+                setBusy(false);
+                if (afterLogin) return;  // sem len niekto poslal odkaz s ?ucit=1
+                window.lexiTrack('CTA registracia', { odkial: 'tema-{{ topic.slug }}' });
+                window.location.href = link.href;
+                return;
+            }
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            window.lexiTrack('Balicek zo stranky temy', { tema: '{{ topic.slug }}' });
+            window.location.href = '/ucenie?category=' + data.category_id;
+        } catch (e) {
+            console.warn('[WK] Balíček sa nepodarilo zapnúť:', e);
+            setBusy(false);
+            error.textContent = 'Nepodarilo sa, skúste to znova.';
+        }
+    }
+    learnLinks.forEach(a => a.addEventListener('click', e => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;  // nová karta
+        e.preventDefault();
+        learnTopic(a, false);
+    }));
+    if (new URLSearchParams(location.search).has('ucit')) {
+        // Bez parametra, aby Späť z učenia neotvorilo učenie znova.
+        history.replaceState(null, '', location.pathname);
+        learnTopic(learnLinks[0], true);
+    }
+    // Návrat tlačidlom Späť ukáže stránku z pamäte aj so zablokovaným tlačidlom.
+    window.addEventListener('pageshow', e => { if (e.persisted) setBusy(false); });
 
     /* Výslovnosť cez zdieľaný modul (rovnaké hlasy ako v kartičkách). */
     document.querySelectorAll('.speak').forEach(btn => {

@@ -7,7 +7,8 @@ majú vlastné slová v services/pack_words_<jazyk>.py.
 Balíček je spoločná sada, rovnako ako sada triedy: slová patria účtu appky,
 pokrok každého človeka je vo `word_progress`. Nepočíta sa do limitu sád.
 
-Témy sú v každom jazyku rovnaké, líšia sa slová. Kľúč balíčka sa začína
+Témy sú v každom jazyku rovnaké, líšia sa slová (výnimkou je Maturita, tá je
+len po anglicky). Kľúč balíčka sa začína
 jazykom, aby sa „v hoteli" po anglicky a po nemecky nemiešali.
 """
 from dataclasses import dataclass
@@ -109,6 +110,11 @@ _LANGUAGES = [
 
 # (jazyk, id, po slovensky, po anglicky, balíčky)
 GROUPS = [
+    # Maturita je len po anglicky: ostatné jazyky majú témy spoločné, túto nie.
+    ("en", "exam", "Maturita", "School-leaving exam", [
+        _english_pack("maturita", "Slovíčka na maturitu", "fa-solid fa-graduation-cap"),
+    ]),
+] + [
     (language, group_id, name_sk, name_en, [make(*topic) for topic in topics])
     for language, make in _LANGUAGES
     for group_id, name_sk, name_en, topics in _TOPIC_GROUPS

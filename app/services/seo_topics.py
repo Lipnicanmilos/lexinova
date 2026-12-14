@@ -27,6 +27,74 @@ LANG_TO = "sk"
 
 TOPICS = [
     {
+        "slug": "maturita",
+        "title": "Anglické slovíčka na maturitu",
+        "description": (
+            "Anglické slovíčka na maturitu — spojky do slohu, opis obrázka, "
+            "vyjadrenie názoru a pojmy z ústnej skúšky. 40 slov s vetami."
+        ),
+        "intro": (
+            "Na maturite z angličtiny sa najviac oplatia slová, ktoré využijete pri "
+            "každej téme: spojky do slohu, výrazy na opis obrázka a frázy, ktorými "
+            "poviete svoj názor. Nižšie ich nájdete aj s vetami, spolu s pojmami, "
+            "ktoré sa hodia na ústnej skúške, napríklad o spoločnosti, médiách či "
+            "tradíciách. Školu, prírodu alebo šport majú samostatné zoznamy pod "
+            "tabuľkou."
+        ),
+        "words": [
+            {"en": "firstly", "sk": "po prvé", "example": "Firstly, school uniforms save time in the morning."},
+            {"en": "moreover", "sk": "navyše", "example": "The flat is small. Moreover, it is far from the school."},
+            {"en": "however", "sk": "avšak", "example": "I like big cities. However, I wouldn't want to live in one."},
+            {"en": "although", "sk": "hoci", "example": "Although it was raining, we went for a walk."},
+            {"en": "on the one hand", "sk": "na jednej strane", "example": "On the one hand, living in a city is exciting."},
+            {"en": "on the other hand", "sk": "na druhej strane", "example": "On the other hand, living in a city is expensive."},
+            {"en": "for example", "sk": "napríklad", "example": "Some sports, for example tennis, are quite expensive."},
+            {"en": "therefore", "sk": "preto", "example": "She had a cold and therefore stayed at home."},
+            {"en": "as a result", "sk": "v dôsledku toho", "example": "It snowed all night. As a result, the school was closed."},
+            {"en": "in conclusion", "sk": "na záver", "example": "In conclusion, I believe that travelling makes us more open-minded."},
+            {"en": "advantage", "sk": "výhoda", "example": "The main advantage of online lessons is that you save time."},
+            {"en": "disadvantage", "sk": "nevýhoda", "example": "One disadvantage of village life is poor public transport."},
+            {"en": "in the foreground", "sk": "v popredí", "example": "In the foreground, there is a girl with a dog."},
+            {"en": "in the background", "sk": "v pozadí", "example": "In the background, we can see some mountains."},
+            {"en": "on the left", "sk": "vľavo", "example": "On the left, there is an old man reading a newspaper."},
+            {"en": "in the middle", "sk": "v strede", "example": "In the middle, there is a large table."},
+            {"en": "to seem", "sk": "zdať sa, pôsobiť", "example": "The people in the picture seem happy."},
+            {"en": "probably", "sk": "pravdepodobne", "example": "They are probably on holiday."},
+            {"en": "to compare", "sk": "porovnať", "example": "Compare the two pictures and say which one you prefer."},
+            {"en": "similar", "sk": "podobný", "example": "The two pictures are very similar."},
+            {"en": "difference", "sk": "rozdiel", "example": "The biggest difference between the pictures is the weather."},
+            {"en": "in my opinion", "sk": "podľa môjho názoru", "example": "In my opinion, young people should do more sport."},
+            {"en": "point of view", "sk": "uhol pohľadu", "example": "From a student's point of view, shorter holidays are a bad idea."},
+            {"en": "to agree", "sk": "súhlasiť", "example": "I agree with the author of the article."},
+            {"en": "to disagree", "sk": "nesúhlasiť", "example": "I disagree with people who say that books are boring."},
+            {"en": "to prefer", "sk": "uprednostňovať", "example": "I prefer reading books to watching films."},
+            {"en": "to suggest", "sk": "navrhnúť", "example": "I suggest meeting at the station at five."},
+            {"en": "to depend", "sk": "závisieť", "example": "It depends on the weather."},
+            {"en": "to convince", "sk": "presvedčiť", "example": "My friends convinced me to go with them."},
+            {"en": "society", "sk": "spoločnosť (ľudia)", "example": "Volunteers play an important role in society."},
+            {"en": "generation gap", "sk": "generačná priepasť", "example": "The generation gap can cause arguments at home."},
+            {"en": "education", "sk": "vzdelanie", "example": "A good education helps you find a better job."},
+            {"en": "volunteer", "sk": "dobrovoľník", "example": "She works as a volunteer in an animal shelter."},
+            {"en": "healthy lifestyle", "sk": "zdravý životný štýl", "example": "Sport is part of a healthy lifestyle."},
+            {"en": "climate change", "sk": "zmena klímy", "example": "Climate change is a problem for the whole world."},
+            {"en": "mass media", "sk": "masmédiá", "example": "The mass media influence what people think."},
+            {"en": "multicultural", "sk": "multikultúrny", "example": "London is a multicultural city."},
+            {"en": "tradition", "sk": "tradícia", "example": "Decorating eggs is an old Easter tradition."},
+            {"en": "custom", "sk": "zvyk", "example": "In Slovakia it is a custom to eat carp at Christmas."},
+            {"en": "sights", "sk": "pamiatky", "example": "We saw all the sights of Bratislava in one day."},
+        ],
+        "tips": [
+            "<strong>However</strong> a <strong>moreover</strong> na začiatku vety oddeľte čiarkou: <em>However, I disagree.</em> Dve vety nimi nespájajte, na to je <strong>but</strong> a <strong>and</strong>.",
+            "Pri opise obrázka použite <strong>there is / there are</strong> a priebehový čas: <em>A boy is riding a bike.</em> A pozor na predložku, je to <em>in the picture</em>, nie <em>on the picture</em>.",
+            "Hovorí sa <strong>I agree</strong>, nie <em>I am agree</em>. Po <strong>suggest</strong> ide tvar s <em>-ing</em>: <em>I suggest going by train.</em>",
+        ],
+        "related": [
+            "skola", "priroda-a-zivotne-prostredie", "sport-a-fitness",
+            "volny-cas-a-konicky", "byvanie-a-domacnost", "pracovny-pohovor",
+        ],
+        "date": "2026-12-14",
+    },
+    {
         "slug": "v-restauracii",
         "title": "Anglické slovíčka: v reštaurácii",
         "description": (
@@ -538,7 +606,7 @@ TOPICS = [
             "<strong>Homework</strong> je nepočítateľné — nikdy <em>homeworks</em>. Jedna úloha je <em>a piece of homework</em>.",
             "Britský <strong>headteacher</strong> je americký <strong>principal</strong>; britské <strong>maths</strong> je americké <strong>math</strong>.",
         ],
-        "related": ["pracovny-pohovor", "cislovky", "rodina"],
+        "related": ["pracovny-pohovor", "cislovky", "rodina", "maturita"],
         "date": "2026-08-13",
     },
     {
@@ -913,7 +981,7 @@ TOPICS = [
             "<strong>Nature</strong> v zmysle prírody ide bez člena: <em>in nature</em>, nie <em>in the nature</em>.",
             "Britský <strong>rubbish</strong> je americký <strong>garbage</strong> alebo <strong>trash</strong>; kôš je <em>bin</em> verzus <em>trash can</em>.",
         ],
-        "related": ["pocasie", "zvierata", "volny-cas-a-konicky"],
+        "related": ["pocasie", "zvierata", "volny-cas-a-konicky", "maturita"],
         "date": "2026-08-18",
     },
     {

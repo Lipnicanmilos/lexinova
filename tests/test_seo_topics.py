@@ -40,6 +40,16 @@ def test_stranka_temy_ma_strukturovane_data(client, slug):
     assert "LearningResource" in text
 
 
+@pytest.mark.parametrize("slug", SLUGS)
+def test_stranka_temy_vedie_rovno_do_ucenia(client, slug):
+    """Téma sa nesmie stratiť cestou cez registráciu a jej balíček musí existovať."""
+    from app.services.packs import PACKS
+
+    text = client.get(f"/slovicka/{slug}").text
+    assert text.count(f'href="/register?next=/slovicka/{slug}%3Fucit%3D1"') == 2
+    assert f"/api/v1/packs/en-{slug}" in text and f"en-{slug}" in PACKS
+
+
 def test_neznama_tema_vracia_404(client):
     assert client.get("/slovicka/tato-tema-neexistuje").status_code == 404
 
