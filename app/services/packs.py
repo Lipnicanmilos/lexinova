@@ -111,6 +111,11 @@ GROUPS = [
 ]
 PACKS = {pack.key: pack for *_, packs in GROUPS for pack in packs}
 
+# Jazyky, ktorých slová ešte neprešiel nikto, kto ten jazyk vie. Nedajú sa
+# zapnúť: sada sa vytvorí pri prvom zapnutí a neskoršia oprava by sa do nej
+# nepreniesla. Po kontrole stačí jazyk odtiaľto vyhodiť.
+HIDDEN_LANGUAGES = {"de", "es", "it"}
+
 
 def list_packs(db: Session, user_id: int) -> list[dict]:
     """Všetky balíčky po skupinách a ktoré z nich má človek zapnuté."""
@@ -141,12 +146,13 @@ def list_packs(db: Session, user_id: int) -> list[dict]:
             ],
         }
         for language, group_id, name_sk, name_en, packs in GROUPS
+        if language not in HIDDEN_LANGUAGES
     ]
 
 
 def _get_def(key: str) -> PackDef:
     pack = PACKS.get(key)
-    if pack is None:
+    if pack is None or pack.language_from in HIDDEN_LANGUAGES:
         raise HTTPException(status_code=404, detail="Taký balíček nemáme.")
     return pack
 

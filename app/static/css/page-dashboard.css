@@ -120,6 +120,7 @@
         }
         .pack-summary[hidden] { display: none; }
         .pack-languages { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem; margin-top: 1rem; }
+        .pack-languages[hidden] { display: none; }
         .pack-languages button {
             min-height: 44px; padding: 0 .7rem; border: 1px solid var(--border-strong); border-radius: 999px;
             background: var(--surface); color: var(--text); font: inherit; font-size: .95rem; font-weight: 700; cursor: pointer;

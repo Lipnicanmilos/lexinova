@@ -66,7 +66,10 @@ function setPackLanguage(language) {
 }
 
 function renderPackLanguages() {
-    document.getElementById('packLanguages').innerHTML = [...new Set(packGroups.map(g => g.language))].map(code =>
+    const codes = [...new Set(packGroups.map(g => g.language))];
+    const box = document.getElementById('packLanguages');
+    box.hidden = codes.length < 2;
+    box.innerHTML = codes.map(code =>
         `<button type="button" aria-pressed="${code === packLanguage}" onclick="setPackLanguage('${code}')">${PACK_LANGUAGES[code]?.[currentLang] || code}</button>`
     ).join('');
 }

@@ -9,6 +9,7 @@ from app.models.user import User
 from app.models.word import Word
 from app.models.word_progress import WordProgress
 from app.services.cloze import ClozePools, build_task
+from app.services import packs as packs_service
 from app.services.packs import PACKS
 from app.services.seo_topics import TOPICS
 
@@ -60,7 +61,16 @@ def test_words_with_articles_work_in_exercises(key):
         assert len(task.options) == 4, word
 
 
-def test_languages_do_not_mix(client):
+def test_unchecked_languages_are_hidden(client):
+    _login(client, "pack-hidden@example.com")
+    shown = {g["language"] for g in client.get("/api/v1/packs").json()["groups"]}
+    assert "en" in shown and not shown & packs_service.HIDDEN_LANGUAGES
+    for language in packs_service.HIDDEN_LANGUAGES:
+        assert client.put(f"/api/v1/packs/{language}-v-hoteli").status_code == 404
+
+
+def test_languages_do_not_mix(client, monkeypatch):
+    monkeypatch.setattr(packs_service, "HIDDEN_LANGUAGES", set())
     _login(client, "pack-langs@example.com")
     ids = {_on(client, f"{lang}-v-hoteli") for lang in ("en", "de", "es", "it")}
     assert len(ids) == 4

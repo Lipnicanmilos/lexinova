@@ -13,6 +13,6 @@ Jednorazové zapnutie hooku po naklonovaní repozitára:
 """
 
 MAJOR_MINOR = "1.0"
-BUILD = 500
+BUILD = 501
 
 VERSION = f"{MAJOR_MINOR}.{BUILD}"
