@@ -56,6 +56,13 @@
   --shadow-md: 0 2px 4px rgba(8,74,70,.10), 0 18px 32px -10px rgba(8,74,70,.30);
   --shadow-lg: 0 3px 6px rgba(8,74,70,.12), 0 34px 54px -16px rgba(8,74,70,.42);
 
+  /* 3D: karta je hrubá doska (--shadow-card: lesk hore, hrana dole, tieň),
+     údaj v nej je jamka (--well) a výplň pruhu valček (--tube). */
+  --card-edge: #b4d3ce;
+  --shadow-card: inset 0 1px 0 rgba(255,255,255,.9), 0 6px 0 var(--card-edge), 0 8px 4px -2px rgba(8,74,70,.22), 0 24px 28px -12px rgba(8,74,70,.38);
+  --well: inset 0 2px 4px rgba(8,74,70,.2), inset 0 -1px 0 rgba(255,255,255,.85);
+  --tube: inset 0 2px 1px rgba(255,255,255,.42), inset 0 -3px 2px rgba(0,0,0,.16);
+
   /* stavové farby */
   --danger: #d12f36;
   --warning: #d97706;
@@ -79,7 +86,7 @@
   --fs-stat: 1.65rem;      /* číslo štatistiky */
   --fs-meta: .8rem;        /* popisky, doplnkové údaje */
   /* aliasy pre staršie šablóny appky (migrácia na zdieľaný systém) */
-  --shadow: var(--shadow-md);
+  --shadow: var(--shadow-card);
   --card: var(--surface);
   --card-bg: var(--surface);
   --input-bg: var(--surface);
@@ -126,6 +133,10 @@
   --shadow-sm: 0 1px 2px rgba(0,0,0,.4), 0 4px 14px rgba(0,0,0,.35);
   --shadow-md: 0 2px 6px rgba(0,0,0,.45), 0 14px 34px rgba(0,0,0,.45);
   --shadow-lg: 0 2px 6px rgba(0,0,0,.5), 0 24px 60px rgba(0,0,0,.5);
+  --card-edge: #06191a;
+  --shadow-card: inset 0 1px 0 rgba(255,255,255,.12), 0 6px 0 var(--card-edge), 0 24px 30px -10px rgba(0,0,0,.6);
+  --well: inset 0 2px 5px rgba(0,0,0,.45), inset 0 -1px 0 rgba(255,255,255,.07);
+  --tube: inset 0 2px 1px rgba(255,255,255,.25), inset 0 -3px 2px rgba(0,0,0,.3);
 }
 
 /* ── reset + base ── */
@@ -176,10 +187,10 @@ h1 { font-size: clamp(2.3rem, 5vw, 3.6rem); letter-spacing: -.03em; }
 /* ── cards, badges, inputs ── */
 .card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
-  padding: var(--space-3); box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255,255,255,.08);
+  padding: var(--space-3); box-shadow: var(--shadow-card);
   transition: transform .22s, box-shadow .22s, border-color .22s;
 }
-.card-hover:hover { --lift: -6px; box-shadow: var(--shadow-lg); border-color: color-mix(in srgb, var(--primary) 30%, var(--border)); }
+.card-hover:hover { --lift: -6px; box-shadow: var(--shadow-card), var(--shadow-lg); border-color: color-mix(in srgb, var(--primary) 30%, var(--border)); }
 
 /* ── naklonenie za kurzorom ──
    --tilt-x a --tilt-y nastavuje js/tilt.js, len na zariadeniach s myšou a bez

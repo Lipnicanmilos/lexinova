@@ -18,7 +18,7 @@
 
         .card {
             background: var(--surface); border: 1px solid var(--border);
-            border-radius: 16px; padding: 1.5rem; box-shadow: var(--shadow-sm);
+            border-radius: 16px; padding: 1.5rem; box-shadow: var(--shadow-card);
             margin-bottom: 1.25rem;
         }
         .notice { border-left: 4px solid var(--primary); }
@@ -33,7 +33,7 @@
            triedu"; nástroje na karte triedy sú tiché, mazanie červené. */
 
         .class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
-        .class-card { cursor: pointer; border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem 1.2rem; background: var(--surface); box-shadow: var(--shadow-sm); transition: border-color .15s; }
+        .class-card { cursor: pointer; border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem 1.2rem; background: var(--surface); box-shadow: var(--shadow-card); transition: border-color .15s; }
         .class-card:hover { border-color: var(--primary); }
         .class-card.active { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(var(--primary-rgb),.25); }
         .class-card h3 { font-size: var(--fs-section); letter-spacing: -.01em; margin-bottom: .5rem; }

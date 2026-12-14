@@ -72,6 +72,8 @@ function cardsToday(stats) {
 }
 
 function setTodayCard({ title, meta, button, href, quiet = false }) {
+    // Vrchná kartička kôpky: po dnešnom učení fajka.
+    document.getElementById('deckTop').innerHTML = quiet ? '<i class="fa-solid fa-check"></i>' : 'Aa';
     document.getElementById('todayTitle').textContent = title;
     document.getElementById('todayMeta').textContent = meta;
     document.getElementById('todayBtnText').textContent = button;
@@ -83,6 +85,7 @@ function setTodayCard({ title, meta, button, href, quiet = false }) {
 
 function renderToday(stats, today, failure) {
     const sk = currentLang === 'sk';
+    document.getElementById('heroStack').hidden = !!failure;
 
     if (failure === 'offline') {
         setTodayCard({

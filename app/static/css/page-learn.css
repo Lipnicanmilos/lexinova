@@ -17,8 +17,8 @@ body { font-family: var(--font-body); background: var(--bg); color: var(--text);
   color: var(--muted); font-size: 1.15rem; text-decoration: none;
 }
 .learn-close:hover { color: var(--text); }
-.learn-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
-.learn-bar span { display: block; height: 100%; width: 0; background: var(--primary); transition: width .3s ease; }
+.learn-bar { flex: 1; height: 12px; border-radius: 999px; background: var(--surface-2); box-shadow: var(--well); overflow: hidden; }
+.learn-bar span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--primary); box-shadow: var(--tube); transition: width .3s ease; }
 .learn-count { font-size: .88rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .learn-state { color: var(--muted); text-align: center; margin: auto 0; }
@@ -34,7 +34,9 @@ body { font-family: var(--font-body); background: var(--bg); color: var(--text);
 .learn-speak {
   width: 44px; height: 44px; border: none; border-radius: 50%; cursor: pointer;
   background: var(--surface-2); color: var(--primary-ink); font-size: 1rem;
+  box-shadow: 0 4px 0 var(--card-edge); transition: transform .1s, box-shadow .1s;
 }
+.learn-speak:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--card-edge); }
 .learn-back { display: flex; flex-direction: column; gap: .35rem; animation: cardBack .45s; }
 .learn-translation { font-size: 1.35rem; font-weight: 600; color: var(--know-ink); overflow-wrap: anywhere; }
 .learn-example { margin-top: .4rem; overflow-wrap: anywhere; }
@@ -48,7 +50,7 @@ body { font-family: var(--font-body); background: var(--bg); color: var(--text);
 .learn-ask { font-size: .95rem; font-weight: 500; color: var(--muted); }
 .learn-prompt {
   background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
-  box-shadow: var(--shadow-md); padding: 1.5rem 1.25rem; display: flex; flex-direction: column; gap: .5rem;
+  box-shadow: var(--shadow-card); margin-bottom: .4rem; padding: 1.5rem 1.25rem; display: flex; flex-direction: column; gap: .5rem;
 }
 .learn-prompt-main {
   font-family: var(--font-display); font-size: 1.55rem; font-weight: 700;
@@ -63,23 +65,27 @@ body { font-family: var(--font-body); background: var(--bg); color: var(--text);
 .learn-gap.filled { min-width: 0; color: var(--know-ink); border-bottom-color: var(--know); }
 .learn-play {
   min-height: 112px; border: 1px solid var(--border); border-radius: 22px; cursor: pointer;
-  background: var(--surface); color: var(--primary-ink); box-shadow: var(--shadow-md);
+  background: var(--surface); color: var(--primary-ink); box-shadow: var(--shadow-card); margin-bottom: .4rem;
+  transition: transform .12s, box-shadow .12s;
   display: flex; align-items: center; justify-content: center; gap: .75rem;
   font-family: inherit; font-size: 1.05rem; font-weight: 700;
 }
-.learn-options { display: flex; flex-direction: column; gap: .5rem; }
+.learn-play:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--card-edge); }
+.learn-options { display: flex; flex-direction: column; gap: .7rem; }
 .learn-option {
+  --option-edge: color-mix(in srgb, var(--primary) 45%, var(--card-edge));
   min-height: 54px; padding: .6rem 1rem; border-radius: 14px; cursor: pointer;
   border: 2px solid var(--border); background: var(--surface); color: var(--text);
   font-family: inherit; font-size: 1rem; font-weight: 600; text-align: left; overflow-wrap: anywhere;
-  box-shadow: 0 3px 0 var(--border-strong);
+  box-shadow: 0 4px 0 var(--option-edge);
   transition: border-color .15s, transform .1s, box-shadow .1s;
 }
 .learn-option:hover:not(:disabled) { border-color: var(--primary); }
-.learn-option:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--border-strong); }
+.learn-option:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--option-edge); }
 .learn-option:disabled { cursor: default; }
-.learn-option.right { border-color: var(--know); background: var(--know-soft); color: var(--know-ink); box-shadow: 0 3px 0 var(--know); }
-.learn-option.wrong { border-color: var(--dont); background: var(--dont-soft); color: var(--dont-ink); box-shadow: 0 3px 0 var(--dont); }
+.learn-option.right { border-color: var(--know); background: var(--know-soft); color: var(--know-ink); box-shadow: 0 4px 0 var(--know); }
+/* Zlá odpoveď ostane zatlačená, správna vyskočí k čitateľovi. */
+.learn-option.wrong { border-color: var(--dont); background: var(--dont-soft); color: var(--dont-ink); transform: translateY(3px); box-shadow: 0 1px 0 var(--dont); }
 .learn-feedback { color: var(--muted); font-size: .95rem; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: .15rem; }
 /* Štítok, nie holý text: zelená ani červená nemajú na tyrkysovej dosť kontrastu. */
 .learn-verdict {
@@ -88,7 +94,7 @@ body { font-family: var(--font-body); background: var(--bg); color: var(--text);
 }
 .learn-verdict.ok { background: var(--know-soft); color: var(--know-ink); }
 .learn-option.pop { animation: learn-pop .35s cubic-bezier(.3, 1.6, .5, 1); }
-@keyframes learn-pop { 0% { transform: scale(1); } 45% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@keyframes learn-pop { 0% { transform: perspective(700px) translateZ(0); } 45% { transform: perspective(700px) translateZ(45px) rotateX(10deg); } 100% { transform: perspective(700px) translateZ(0); } }
 #btnNext { margin-top: auto; min-height: 56px; }
 
 /* ── koniec ── */
@@ -106,13 +112,14 @@ body { font-family: var(--font-body); background: var(--bg); color: var(--text);
   --p: 0;
   width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center;
   background: conic-gradient(var(--know) calc(var(--p) * 1%), var(--surface-2) 0);
-  box-shadow: var(--shadow-md); animation: learn-ring-in .5s cubic-bezier(.3, 1.5, .5, 1);
+  box-shadow: inset 0 3px 2px rgba(255,255,255,.4), inset 0 -4px 3px rgba(0,0,0,.14), 0 6px 0 var(--card-edge), var(--shadow-md); animation: learn-ring-in .7s cubic-bezier(.3, 1.3, .5, 1);
 }
 .learn-ring span {
   width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center;
   background: var(--surface); color: var(--text); font-size: 1.35rem; font-weight: 800;
+  box-shadow: 0 2px 4px rgba(8,74,70,.3);
 }
-@keyframes learn-ring-in { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes learn-ring-in { from { transform: perspective(600px) rotateY(-180deg) scale(.6); opacity: 0; } to { transform: perspective(600px) rotateY(0) scale(1); opacity: 1; } }
 .learn-wrong-title { font-size: .82rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-top: .25rem; }
 .learn-wrong-title.all-right { text-transform: none; letter-spacing: 0; font-size: .95rem; color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .learn-option.pop, .learn-ring { animation: none; } }

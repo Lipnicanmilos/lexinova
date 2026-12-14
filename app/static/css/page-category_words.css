@@ -18,7 +18,7 @@ body {
    Jediná výrazná karta na stránke: názov, pokrok a hlavná akcia. */
 .set-head {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: 22px; box-shadow: var(--shadow-md);
+  border-radius: 22px; box-shadow: var(--shadow-card);
   padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;
 }
 .set-head h1 { font-size: var(--fs-title); letter-spacing: -.02em; overflow-wrap: anywhere; }
@@ -68,7 +68,7 @@ a.mode-row:hover .mode-name { color: var(--primary-ink); }
 }
 .add-panel {
   background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
-  padding: 1.1rem; margin-bottom: 1rem; box-shadow: var(--shadow-sm);
+  padding: 1.1rem; margin-bottom: 1.25rem; box-shadow: var(--shadow-card);
 }
 .add-panel[hidden] { display: none; }
 .import-box { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }

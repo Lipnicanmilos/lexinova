@@ -469,6 +469,7 @@ function recordAnswer(know) {
     if (know) scoreKnow++; else scoreDont++;
     answered.add(words[idx].id);
     answers.push({ word_id: words[idx].id, is_correct: know });
+    window.throwCard?.(know);
     idx++;
     if (idx >= words.length) showResults();
     else showCard();

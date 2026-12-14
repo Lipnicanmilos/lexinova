@@ -23,8 +23,8 @@
         .page-title { font-size: 1.9rem; letter-spacing: -.02em; line-height: 1.15; }
         .card-section {
             background: var(--surface); padding: 1.1rem 1.25rem;
-            border-radius: 18px; box-shadow: var(--shadow-sm);
-            border: 1px solid var(--border); margin-bottom: .75rem;
+            border-radius: 18px; box-shadow: var(--shadow-card);
+            border: 1px solid var(--border); margin-bottom: 1.1rem;
         }
         .card-section h2 { font-size: var(--fs-card); letter-spacing: -.01em; margin-bottom: .6rem; }
 

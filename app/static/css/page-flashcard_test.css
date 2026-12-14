@@ -40,8 +40,8 @@
         /* Progress */
         .progress-wrap { margin-bottom: 1.25rem; }
         .progress-label { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-meta); color: var(--muted); margin-bottom: .35rem; }
-        .progress-bar-bg { height: 6px; background: var(--border); border-radius: 50px; overflow: hidden; }
-        .progress-bar-fill { height: 100%; background: var(--primary); border-radius: 50px; transition: width .4s ease; width: 0%; }
+        .progress-bar-bg { height: 12px; background: var(--surface-2); box-shadow: var(--well); border-radius: 50px; overflow: hidden; }
+        .progress-bar-fill { height: 100%; background: var(--primary); box-shadow: var(--tube); border-radius: 50px; transition: width .4s ease; width: 0%; }
         /* Priebežné skóre: počty v tých istých farbách ako tlačidlá odpovede. */
         #scoreText { display: inline-flex; gap: .35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
         /* Podklad kvôli čitateľnosti: zelená ani červená na tyrkysovej neobstoja. */

@@ -18,8 +18,34 @@
         /* ─── DNES ─── */
         .hero-card {
             background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
-            box-shadow: var(--shadow-md); padding: 1.75rem 1.5rem 1.5rem; margin-bottom: 1rem;
+            box-shadow: var(--shadow-card); padding: 1.75rem 1.5rem 1.6rem; margin-bottom: 1.25rem;
         }
+        /* Kôpka kartičiek v skutočnom priestore: vrstvy nad sebou (--i), ktoré sa
+           nadychujú. Za myšou sa otáča, --tilt-x a --tilt-y dáva tilt.js na .hero-card. */
+        .hero-stack { float: right; position: relative; width: 112px; height: 92px; margin: -.6rem -.4rem 0 .4rem; perspective: 600px; }
+        .hero-stack[hidden] { display: none; }
+        .hero-deck {
+            position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .2s ease-out;
+            transform: translateY(8px) rotateX(calc(54deg + var(--tilt-x, 0deg) * 2)) rotateZ(calc(-36deg + var(--tilt-y, 0deg) * 2));
+        }
+        .hero-deck > span {
+            --face: #fff; --side: #b4d3ce;
+            position: absolute; left: 50%; top: 50%; width: 82px; height: 60px; margin: -30px 0 0 -41px;
+            display: grid; place-items: center; border-radius: 12px; transform-style: preserve-3d;
+            background: var(--face); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55);
+            color: var(--cta-ink); font-family: var(--font-display); font-size: 1.75rem; font-weight: 700; line-height: 1;
+            transform: translateZ(calc(var(--i) * 11px)); animation: deck-breathe 4.5s ease-in-out infinite;
+        }
+        .hero-deck > span::before, .hero-deck > span::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--side); }
+        .hero-deck > span::before { transform: translateZ(-2.5px); }
+        .hero-deck > span::after { transform: translateZ(-5px); }
+        .hero-deck > span:nth-child(1) { --i: 0; --face: #0f7c74; --side: #0a4f4b; }
+        .hero-deck > span:nth-child(2) { --i: 1; }
+        .hero-deck > span:nth-child(3) { --i: 2; --face: #82d3cb; --side: #4ba59c; }
+        .hero-deck > span:nth-child(4) { --i: 3; --face: var(--cta); --side: var(--cta-edge); }
+        .hero-deck > .deck-shadow { position: absolute; inset: 14px 8px 8px; border-radius: 16px; background: rgba(8,74,70,.45); filter: blur(9px); transform: translateZ(-16px); }
+        @keyframes deck-breathe { 50% { translate: 0 0 calc(var(--i) * 5px); } }
+        @media (prefers-reduced-motion: reduce) { .hero-deck > span { animation: none; } }
         .hero-title {
             font-family: var(--font-display); font-size: 2.6rem; font-weight: 700;
             letter-spacing: -.02em; line-height: 1.1; overflow-wrap: anywhere;
@@ -27,7 +53,7 @@
         .hero-meta { color: var(--muted); margin: .4rem 0 1.25rem; line-height: 1.45; overflow-wrap: anywhere; }
         .week-card {
             background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
-            box-shadow: var(--shadow-sm); padding: 1.1rem 1.25rem 1rem;
+            box-shadow: var(--shadow-card); padding: 1.1rem 1.25rem 1rem;
         }
         .week-head { display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; font-size: .95rem; margin-bottom: .85rem; }
         .week-head .page-head-note { font-size: .85rem; }
@@ -35,19 +61,24 @@
         .week-day { display: flex; flex-direction: column; align-items: center; gap: .4rem; font-size: .75rem; color: var(--muted); }
         .week-day span {
             width: 30px; height: 30px; border-radius: 50%;
-            border: 1.5px solid var(--border-strong); background: var(--surface);
+            background: var(--surface-2); box-shadow: var(--well);
         }
-        .week-day.on span { background: var(--primary); border-color: var(--primary); }
+        /* Prázdny deň je jamka, splnený deň je v nej guľôčka. */
+        .week-day.today span { outline: 2px solid var(--primary-ink); outline-offset: 2px; }
+        .week-day.on span {
+            background: radial-gradient(circle at 34% 28%, #a5f0e6 0, #2aa89d 32%, #0f7c74 62%, #0a4f4b 100%);
+            box-shadow: 0 3px 4px rgba(8,74,70,.45);
+        }
         .week-day.today { color: var(--text); font-weight: 700; }
 
         .progress-card {
-            margin-top: 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
-            box-shadow: var(--shadow-sm); padding: 1rem 1rem 1.1rem;
+            margin: 1.25rem 0 .5rem; background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
+            box-shadow: var(--shadow-card); padding: 1rem 1rem 1.1rem;
         }
         .progress-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
         .progress-tile {
             display: flex; flex-direction: column; align-items: center; gap: .15rem; text-align: center;
-            background: var(--surface-2); border-radius: 16px; padding: .75rem .35rem .7rem;
+            background: var(--surface-2); box-shadow: var(--well); border-radius: 16px; padding: .75rem .35rem .7rem;
         }
         .progress-tile i { font-size: 1.15rem; margin-bottom: .15rem; }
         .progress-tile b { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; color: var(--text); }
@@ -59,29 +90,30 @@
         .next-badge-icon { font-size: 1.6rem; line-height: 1; flex: none; }
         .next-badge-body { flex: 1; min-width: 0; }
         .next-badge-head { display: flex; justify-content: space-between; gap: .5rem; font-size: .88rem; margin-bottom: .35rem; }
-        .next-badge-bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-        .next-badge-bar span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--cta); box-shadow: inset 0 -2px 0 rgba(150,120,0,.25); transition: width .5s ease; }
+        .next-badge-bar { height: 12px; border-radius: 999px; background: var(--surface-2); box-shadow: var(--well); overflow: hidden; }
+        .next-badge-bar span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--cta); box-shadow: var(--tube); transition: width .5s ease; }
 
         body.stats-loading .hero-title, body.stats-loading .hero-meta, body.stats-loading #todayBtn { visibility: hidden; }
 
         /* ─── SADY ─── */
-        .new-set-btn { margin-bottom: .75rem; }
-        .set-list { list-style: none; display: grid; gap: .75rem; }
+        .new-set-btn { margin-bottom: 1.1rem; }
+        .set-list { list-style: none; display: grid; gap: 1.1rem; }
         .set-card {
             position: relative; display: flex; flex-direction: column; gap: .45rem;
             background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
-            box-shadow: var(--shadow-sm); padding: .9rem 1rem .95rem 1.15rem;
+            box-shadow: var(--shadow-card); padding: .9rem 1rem 1rem 1.15rem;
             cursor: pointer;
         }
-        .set-card:hover { --lift: -3px; box-shadow: var(--shadow-md); border-color: color-mix(in srgb, var(--primary) 50%, var(--border)); }
-        .set-card.locked { cursor: default; }
+        .set-card:hover { --lift: -3px; border-color: color-mix(in srgb, var(--primary) 50%, var(--border)); }
+        /* Zamknutá sada je zatlačená: bez hrany, nedá sa otvoriť. */
+        .set-card.locked { cursor: default; box-shadow: var(--shadow-sm); }
         .set-card-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; }
         .set-card-name { font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; min-width: 0; overflow-wrap: anywhere; }
         .set-card-name a { color: inherit; text-decoration: none; }
         .set-card.locked .set-card-name, .set-card.locked .set-card-meta { color: var(--muted); }
         .set-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; color: var(--muted); font-size: .86rem; }
-        .set-card-bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin-right: .15rem; }
-        .set-card-bar span { display: block; height: 100%; background: var(--know); }
+        .set-card-bar { height: 10px; border-radius: 999px; background: var(--surface-2); box-shadow: var(--well); overflow: hidden; margin: .15rem .15rem 0 0; }
+        .set-card-bar span { display: block; height: 100%; border-radius: inherit; background: var(--know); box-shadow: var(--tube); }
         .card-menu-btn {
             width: 44px; height: 44px; flex: none; margin: -.25rem -.35rem -.25rem 0; border: none; background: none;
             border-radius: 10px; color: var(--muted); font-size: 1.4rem; line-height: 1; cursor: pointer; font-family: inherit;
@@ -107,16 +139,16 @@
         .card-menu button.danger { color: var(--danger); }
 
         /* ─── BALÍČKY ─── */
-        .sets-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; margin-bottom: 1rem; border-radius: 14px; background: var(--surface-2); }
+        .sets-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; margin-bottom: 1rem; border-radius: 14px; background: var(--surface-2); box-shadow: var(--well); }
         .sets-tabs a {
             display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 11px;
             color: var(--muted); font-weight: 700; text-decoration: none;
         }
-        .sets-tabs a[aria-current] { background: var(--surface); color: var(--primary-ink); box-shadow: var(--shadow-sm); }
+        .sets-tabs a[aria-current] { background: var(--surface); color: var(--primary-ink); box-shadow: 0 2px 0 var(--card-edge), var(--shadow-sm); }
         .packs-note { color: var(--muted); font-size: .95rem; line-height: 1.5; margin-bottom: .9rem; }
         .pack-summary {
             display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem .6rem .6rem 1rem;
-            border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-sm); font-weight: 700;
+            border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); font-weight: 700;
         }
         .pack-summary[hidden] { display: none; }
         .pack-languages { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.3rem, 1fr)); gap: .4rem; margin-top: 1rem; }
@@ -127,10 +159,10 @@
         }
         .pack-languages button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
         .pack-group { font-size: 1.1rem; margin: 1.4rem 0 .6rem; }
-        .pack-list { list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow-sm); }
+        .pack-list { list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow-card); }
         .pack-row { display: flex; align-items: center; gap: .8rem; padding: .7rem .9rem; }
         .pack-row + .pack-row { border-top: 1px solid var(--border); }
-        .pack-icon { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 12px; color: #17302e; font-size: 1.1rem; }
+        .pack-icon { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 12px; color: #17302e; font-size: 1.1rem; box-shadow: inset 0 2px 0 rgba(255,255,255,.5), inset 0 -4px 0 rgba(0,0,0,.14), 0 3px 5px -1px rgba(8,74,70,.35); }
         .pack-icon.travel { background: #ff9d76; }
         .pack-icon.daily { background: #fbe700; }
         .pack-icon.work { background: #8fc3ff; }
@@ -145,8 +177,8 @@
             background: none;
         }
         .switch::before, .switch::after { content: ""; position: absolute; transition: background .15s, translate .15s; }
-        .switch::before { inset: 7px 0; border-radius: 99px; background: var(--border-strong); }
-        .switch::after { top: 11px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+        .switch::before { inset: 7px 0; border-radius: 99px; background: var(--border-strong); box-shadow: inset 0 2px 4px rgba(0,0,0,.28); }
+        .switch::after { top: 11px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fff 35%, #cfe3e0); box-shadow: 0 2px 4px rgba(0,0,0,.4); }
         .switch:checked::before { background: #0f7c74; }
         .switch:checked::after { translate: 22px; }
         .switch:focus-visible { outline: none; }
@@ -172,7 +204,7 @@
         }
         .stat-card {
             background: var(--surface); padding: 1.4rem; border-radius: 20px;
-            box-shadow: var(--shadow-sm); display: flex; align-items: center; gap: 1rem;
+            box-shadow: var(--shadow-card); display: flex; align-items: center; gap: 1rem;
             border: 1px solid var(--border);
         }
         .stat-icon {
@@ -254,7 +286,7 @@
         /* ─── PANELS (activity, badges) ─── */
         .panel {
             background: var(--surface); border: 1px solid var(--border);
-            border-radius: 20px; box-shadow: var(--shadow-sm);
+            border-radius: 20px; box-shadow: var(--shadow-card);
             padding: 1.4rem 1.5rem; margin-bottom: 2.5rem;
         }
         .panel-head {
@@ -302,10 +334,10 @@
         .modal-content {
             background: var(--surface); padding: 2rem 2.25rem; border-radius: 20px;
             width: 90%; max-width: 460px; border: 1px solid var(--border);
-            box-shadow: 0 20px 60px rgba(0,0,0,.15);
+            box-shadow: var(--shadow-card), 0 20px 60px rgba(0,0,0,.3);
             animation: modalPop .3s cubic-bezier(.2,.8,.2,1);
         }
-        @keyframes modalPop { from { opacity:0; transform:scale(.95) translateY(12px); } to { opacity:1; transform:scale(1) translateY(0); } }
+        @keyframes modalPop { from { opacity:0; transform:perspective(900px) rotateX(-24deg) translateY(24px); } to { opacity:1; transform:perspective(900px) rotateX(0) translateY(0); } }
         .modal-content h3 { margin-bottom: 1.25rem; font-size: var(--fs-section); }
         .modal-content label { display: block; font-size: .83rem; font-weight: 600; color: var(--muted); margin-bottom: .35rem; }
         .modal-content input, .modal-content textarea {

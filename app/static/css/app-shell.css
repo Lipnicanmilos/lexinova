@@ -120,13 +120,12 @@
    by inak dali 101 %. Prázdna sada nemá segmenty, ostane sivý pruh. */
 .level-bar {
   display: flex; height: 12px; border-radius: 999px; overflow: hidden;
-  background: var(--border);
+  background: var(--surface-2); box-shadow: var(--well);
 }
 .level-bar span { display: block; height: 100%; transition: width .4s ease; }
-/* „Ešte neviem" je sivé, nie červené: nová sada by inak bola celá červená
-   ako chyba. Zelená rastie zľava, tak ako sa pokrok číta. */
-.level-bar .seg-dk { background: var(--border-strong); }
-.level-bar .seg-kn { background: var(--know); flex: 1; order: -1; }
+/* „Ešte neviem" je prázdna jamka, nie červená: nová sada by inak bola celá
+   červená ako chyba. Zelená rastie zľava, tak ako sa pokrok číta. */
+.level-bar .seg-kn { background: var(--know); border-radius: 999px; box-shadow: var(--tube); flex: 1; order: -1; }
 .level-bar.small { height: 8px; }
 
 /* Bodka pred popiskom „Neviem" / „Viem" v legendách. */
@@ -162,6 +161,11 @@
   50%  { transform: perspective(900px) translateZ(70px) rotateX(-88deg); }
   100% { transform: perspective(900px) rotateX(0); }
 }
+/* Odpovedaná karta odletí nabok (throwCard v tilt.js). */
+.card-thrown { position: fixed; z-index: 50; margin: 0; pointer-events: none; }
+.card-thrown, .card-thrown * { animation: none !important; }
+.card-thrown.know { border-color: var(--know); background: var(--know-soft); }
+.card-thrown.dont { border-color: var(--dont); background: var(--dont-soft); }
 @keyframes cardBack { 0%, 49% { opacity: 0; } 50%, 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .flashcard.flipped, .flashcard.flipped * { animation: none !important; }
@@ -184,7 +188,7 @@
 .app-tab[aria-current="page"] {
   color: var(--primary-ink);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 3px 0 var(--card-edge), var(--shadow-sm);
 }
 .app-profile {
   width: 44px; height: 44px; margin-right: -.6rem; flex: none;
@@ -226,7 +230,8 @@
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0;
     height: var(--tabs-h); padding-bottom: env(safe-area-inset-bottom); margin: 0;
-    background: var(--surface); border-top: 1px solid var(--border);
+    background: var(--surface); border-radius: 20px 20px 0 0;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.12), 0 -4px 0 -1px var(--card-edge), 0 -14px 24px -8px rgba(8,74,70,.3);
   }
   .app-tab {
     flex-direction: column; justify-content: center; gap: .15rem;
@@ -234,6 +239,9 @@
   }
   .app-tab i { font-size: 1.15rem; }
   .app-tab[aria-current="page"] { background: none; box-shadow: none; }
+  /* Otvorená záložka je vystúpený kláves pod ikonou. */
+  .app-tab i { display: grid; place-items: center; width: 52px; height: 27px; border-radius: 10px; }
+  .app-tab[aria-current="page"] i { background: var(--surface-2); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 3px 0 var(--card-edge); }
 
   /* Hlášky sa nesmú schovať pod záložky. */
   body.has-tabs #toast, body.has-tabs #message {

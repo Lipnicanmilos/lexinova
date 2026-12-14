@@ -64,8 +64,8 @@
 .new-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; font-size: .88rem; color: var(--muted); }
 .link-toggle { min-height: 44px; border: none; background: none; cursor: pointer; color: var(--primary-ink); font-family: inherit; font-size: .88rem; font-weight: 700; }
 .new-preview-list {
-  list-style: none; margin-bottom: .9rem; border-radius: 18px; overflow: hidden;
-  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+  list-style: none; margin-bottom: 1.2rem; border-radius: 18px; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-card);
 }
 .new-preview-list li + li { border-top: 1px solid var(--border); }
 .new-preview-list label {

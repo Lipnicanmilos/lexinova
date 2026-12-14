@@ -20,6 +20,7 @@
     <script src="/static/js/offline-cache.js?v={{ app_version }}"></script>
     <link rel="stylesheet" href="/static/css/icons.css?v={{ app_version }}">
     <link rel="stylesheet" href="/static/css/page-dashboard.css?v={{ app_version }}">
+    <script src="/static/js/tilt.js?v={{ app_version }}" defer></script>
     {% include "partials/analytics.html" %}
 {% include "partials/app_version.html" %}
 </head>
@@ -35,7 +36,10 @@
         <h1 data-en="Today" data-sk="Dnes">Dnes</h1>
     </div>
 
-    <section class="hero-card">
+    <section class="hero-card" data-tilt>
+        <div class="hero-stack" id="heroStack" aria-hidden="true">
+            <div class="hero-deck"><span></span><span></span><span></span><span id="deckTop">Aa</span><div class="deck-shadow"></div></div>
+        </div>
         <div class="hero-title" id="todayTitle">&nbsp;</div>
         <p class="hero-meta" id="todayMeta">&nbsp;</p>
         <a class="app-btn primary lg block" id="todayBtn" href="/sady"><span id="todayBtnText">&nbsp;</span></a>

@@ -230,6 +230,7 @@ function answerCard(correct) {
     if (!revealed || answered) return;
     answered = true;
     recordAnswer(items[idx], correct);
+    window.throwCard?.(correct);
     nextItem();
 }
 
