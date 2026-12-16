@@ -290,7 +290,12 @@
     });
 
     /* ── GOOGLE ── */
+    let googleStarted = false;
     function handleGoogleRegister() {
+        // Dvojklep = dva pokusy a mismatching_state; viď login.html.
+        if (googleStarted) return;
+        googleStarted = true;
+        window.addEventListener('pageshow', () => { googleStarted = false; }, { once: true });
         // Pozri komentár v login.html — cieľ musí prejsť aj cez Google flow.
         const next = safeNextUrl();
         window.location.href = next === '/dashboard'

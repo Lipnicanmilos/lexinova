@@ -70,6 +70,61 @@ def test_missing_or_invalid_cookie_is_ignored(cookie, expected):
     assert request.session == {}
 
 
+def _state(nonce, exp_offset=3600):
+    return {
+        "data": {
+            "redirect_uri": "https://lexinova.fun/auth/google/callback",
+            "nonce": nonce,
+            "url": "https://accounts.google.com/o/oauth2/v2/auth?" + "x" * 400,
+        },
+        "exp": time.time() + exp_offset,
+    }
+
+
+def test_second_login_keeps_first_state():
+    """Regresia 16. 12. 2026: dva pokusy o prihlásenie (dvojklep, druhá karta)
+    — návrat z prvého padol na mismatching_state so state_source=cookie,
+    lebo druhý pokus cookie prepísal."""
+    from app.routers.auth import _merge_oauth_states
+
+    first = _state("n1")
+    signed = _state_signer.dumps(_merge_oauth_states(_request(), {"_state_google_first": first}))
+    merged = _merge_oauth_states(_request(signed), {"_state_google_second": _state("n2")})
+
+    # Callback z prvého pokusu, session prázdna
+    request = _request(_state_signer.dumps(merged), query_string=b"state=first")
+    assert _restore_oauth_state(request) == "cookie"
+    assert request.session["_state_google_first"]["data"]["nonce"] == "n1"
+    assert "_state_google_second" in request.session
+    # Adresa na Google sa do cookie neukladá — callback ju nepotrebuje.
+    assert "url" not in request.session["_state_google_first"]["data"]
+
+
+def test_merge_drops_expired_and_caps_size():
+    from app.routers.auth import OAUTH_STATE_MAX, _merge_oauth_states
+
+    cookie = {"_state_google_old": _state("old", exp_offset=-10)}
+    for i in range(10):
+        cookie[f"_state_google_s{i}"] = _state(f"n{i}", exp_offset=3000 + i)
+    merged = _merge_oauth_states(
+        _request(_state_signer.dumps(cookie)), {"_state_google_new": _state("new")}
+    )
+
+    assert len(merged) == OAUTH_STATE_MAX
+    assert "_state_google_old" not in merged
+    assert "_state_google_new" in merged
+    # Cookie musí ostať pod limitom prehliadača (4 KB aj s názvom a atribútmi).
+    assert len(_state_signer.dumps(merged)) < 3500
+
+
+def test_merge_ignores_tampered_cookie():
+    from app.routers.auth import _merge_oauth_states
+
+    merged = _merge_oauth_states(_request("tampered.value.here"), {"_state_google_new": _state("n")})
+
+    assert list(merged) == ["_state_google_new"]
+
+
 def test_expired_cookie_is_ignored(monkeypatch):
     """Cookie staršia ako TTL sa zahodí — flow padne na login, nie na 500."""
     import app.routers.auth as auth_module

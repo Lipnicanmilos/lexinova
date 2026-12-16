@@ -1,6 +1,7 @@
 import os
 import re
 import secrets
+import time
 from datetime import timedelta
 from typing import Optional
 
@@ -214,6 +215,42 @@ OAUTH_STATE_TTL = 3600
 OAUTH_NEXT_COOKIE = "oauth_next"
 
 
+# Koľko rozbehnutých Google prihlásení naraz cookie unesie. Viac pokusov za sebou
+# (dvojklik, druhá karta, späť z Google a znova) kedysi prepísalo state prvého
+# a návrat z neho padol na "mismatching_state" so state_source=cookie.
+# Strop drží cookie pod 4 KB.
+OAUTH_STATE_MAX = 4
+
+
+def _merge_oauth_states(request: Request, new_state: dict) -> dict:
+    """Nový state + platné states z predošlých, ešte nedokončených pokusov.
+
+    Z dát vynecháme `url` (celá adresa na Google) — callback ju nepotrebuje,
+    authlib z nich berie len redirect_uri, nonce a code_verifier.
+    """
+    merged = {}
+    raw = request.cookies.get(OAUTH_STATE_COOKIE)
+    if raw:
+        try:
+            merged = _state_signer.loads(raw, max_age=OAUTH_STATE_TTL)
+        except (BadSignature, SignatureExpired):
+            merged = {}
+    now = time.time()
+    merged = {
+        key: value
+        for key, value in merged.items()
+        if key.startswith("_state_google_")
+        and isinstance(value, dict)
+        and (value.get("exp") or 0) > now
+    }
+    merged.update(new_state)
+    newest = sorted(merged.items(), key=lambda kv: kv[1].get("exp") or 0)
+    return {
+        key: {**value, "data": {k: v for k, v in (value.get("data") or {}).items() if k != "url"}}
+        for key, value in newest[-OAUTH_STATE_MAX:]
+    }
+
+
 def _safe_next(value: Optional[str]) -> Optional[str]:
     """Povolí len internú cestu — inak by sa cez ?next= dal spraviť open redirect.
 
@@ -266,7 +303,7 @@ async def google_login(request: Request):
     if new_state:
         response.set_cookie(
             OAUTH_STATE_COOKIE,
-            _state_signer.dumps(new_state),
+            _state_signer.dumps(_merge_oauth_states(request, new_state)),
             max_age=OAUTH_STATE_TTL,
             httponly=True,
             secure=not is_debug_mode(),

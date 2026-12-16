@@ -326,7 +326,14 @@
     })();
 
     /* ── GOOGLE ── */
+    let googleStarted = false;
     function handleGoogleLogin() {
+        // Druhé klepnutie by rozbehlo druhý pokus a Google by sa vrátil
+        // s iným state, než aký server čaká (mismatching_state).
+        if (googleStarted) return;
+        googleStarted = true;
+        // Po návrate cez „späť" (bfcache) musí tlačidlo znova fungovať.
+        window.addEventListener('pageshow', () => { googleStarted = false; }, { once: true });
         // ?next= musí ísť aj do Google flow — inak žiak prichádzajúci cez
         // zdieľací link skončí na dashboarde namiesto sady.
         const next = safeNextUrl();
