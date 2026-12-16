@@ -4,6 +4,7 @@ import secrets
 import time
 from datetime import timedelta
 from typing import Optional
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -448,13 +449,25 @@ Tím LexiNova
             return RedirectResponse(url="/dashboard", status_code=303)
         # Kontext k chybe: bez neho sa "mismatching_state" nedá odlíšiť od
         # expirovanej cookie, iného hosta či zopakovaného callbacku.
+        # state_source=missing s cookie=no (16. 12. 2026) znamená, že návrat
+        # z Google nepriniesol nič z toho, čo sme uložili pri štarte. session=no
+        # a cookies=0 ukáže iný prehliadač či úložisko cookies (appka na ploche
+        # iPhonu, vstavaný prehliadač inej appky), code=no robota alebo
+        # otvorený starý odkaz, ua prehliadač.
         logger.error(
-            "Google auth error: %s (state_source=%s, host=%s, cookie=%s, google_error=%s)",
+            "Google auth error: %s (state_source=%s, host=%s, cookie=%s, google_error=%s,"
+            " session=%s, cookies=%d, code=%s, fetch_site=%s, referer=%s, ua=%s)",
             exc,
             state_source,
             request.url.hostname,
             "yes" if request.cookies.get(OAUTH_STATE_COOKIE) else "no",
             request.query_params.get("error") or "-",
+            "yes" if request.cookies.get("session") else "no",
+            len(request.cookies),
+            "yes" if request.query_params.get("code") else "no",
+            request.headers.get("sec-fetch-site") or "-",
+            urlparse(request.headers.get("referer") or "").hostname or "-",
+            (request.headers.get("user-agent") or "-")[:200],
         )
         response = RedirectResponse(url="/login?error=google_auth_failed")
         response.delete_cookie(OAUTH_STATE_COOKIE, path="/auth")
