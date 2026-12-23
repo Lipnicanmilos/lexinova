@@ -102,7 +102,7 @@ Pri zlyhaní providera sa automaticky skúsi ďalší v poradí (`_provider_chai
 
 - **Heslá** — bcrypt hash; server-side validácia sily (min. 8 znakov, veľké + malé písmeno, číslica) na registrácii aj resete
 - **Validácia vstupov** — `EmailStr` na registrácii/prihlásení, Pydantic schémy
-- **Rate limiting** (per IP, slowapi):
+- **Rate limiting** (per IP, slowapi; adresa = posledná verejná v `X-Forwarded-For`, prvú si návštevník vie vymyslieť — `app/services/client_address.py`):
   - `register` 60/h (celá trieda ide spoza jednej školskej IP) · `login` 10/min · `forgot-password` 3/h · `reset-password` 5/h
   - `inquiry` 5/h · `ai-preview` 10/h · `preview` 10/h · `preview-image` 10/h · `preview-file` 20/h · `ai-save` 20/h · `ai-examples` 20/h · `chat/start` 10/h · `chat/reply` 120/h (ochrana AI kreditov)
 - **Generovanie z videa** — prijímame len odkazy na YouTube domény; cudziu adresu parser odmietne, aby sa `file_uri` nedal nasmerovať inam. Verejnosť videa sa overí cez oEmbed **pred** volaním Gemini

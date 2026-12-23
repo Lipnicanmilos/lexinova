@@ -14,8 +14,8 @@ from dotenv import load_dotenv
 from fastapi.templating import Jinja2Templates
 from fastapi_mail import ConnectionConfig
 from slowapi import Limiter
-from slowapi.util import get_remote_address
 
+from app.services.client_address import client_address
 from app.version import VERSION
 from starlette.config import Config
 from urllib.parse import urlsplit
@@ -138,7 +138,7 @@ templates.env.globals["analytics_origin"] = ANALYTICS_ORIGIN
 APP_VERSION = os.getenv("APP_VERSION") or VERSION
 templates.env.globals["app_version"] = APP_VERSION
 
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(key_func=client_address)
 
 config = Config(".env")
 oauth = OAuth(config)
