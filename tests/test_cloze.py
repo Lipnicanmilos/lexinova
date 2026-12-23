@@ -15,6 +15,7 @@ import pytest
 from app.models.category import Category
 from app.models.user import User
 from app.models.word import KnowledgeLevel, Word
+from app.models.word_level_event import WordLevelEvent
 from app.services.cloze import (
     BLANK_OPTIONS,
     ClozePools,
@@ -71,6 +72,9 @@ def _clean(db_factory):
     yield
     db = db_factory()
     try:
+        # Aj história úrovní: SQLite číslo zmazaného slova použije znova a ďalší
+        # test by k svojmu slovu dostal cudzie záznamy.
+        db.query(WordLevelEvent).delete()
         db.query(Word).delete()
         db.query(Category).delete()
         db.commit()
