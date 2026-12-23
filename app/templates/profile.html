@@ -196,9 +196,13 @@
         <i class="fa-solid fa-triangle-exclamation" style="font-size:2.5rem; color:var(--danger); margin-bottom:1rem;"></i>
         <h3 data-en="Are you sure?" data-sk="Ste si istý?">Ste si istý?</h3>
         <p style="color:var(--muted); margin:.5rem 0 0;" data-en="This action is permanent!" data-sk="Táto akcia je nevratná!">Táto akcia je nevratná!</p>
+        <p id="deleteSubNote" style="display:none; margin:.75rem 0 0;"
+           data-en="Your PLUS subscription ends right away too. No further payments will be charged."
+           data-sk="S účtom sa hneď skončí aj predplatné PLUS. Ďalšie platby sa už nestrhnú.">S účtom sa hneď skončí aj predplatné PLUS. Ďalšie platby sa už nestrhnú.</p>
+        <p id="deleteError" role="alert" style="display:none; color:var(--danger); font-weight:600; margin:.75rem 0 0;"></p>
         <div class="modal-actions">
             <button class="app-btn quiet" onclick="closeDeleteModal()" data-en="Cancel" data-sk="Zrušiť">Zrušiť</button>
-            <button class="app-btn danger-fill" onclick="confirmDeleteAccount()" data-en="Delete" data-sk="Zmazať">Zmazať</button>
+            <button class="app-btn danger-fill" onclick="confirmDeleteAccount(this)" data-en="Delete" data-sk="Zmazať">Zmazať</button>
         </div>
     </div>
 </div>

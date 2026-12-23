@@ -17,6 +17,7 @@ from typing import Optional
 
 import httpx
 
+from app.services.runtime import logger
 from app.utils import utcnow
 
 # Paddle statusy, pri ktorých má používateľ ešte PLUS prístup.
@@ -114,6 +115,50 @@ async def cancel_subscription(subscription_id: str) -> dict:
         )
         resp.raise_for_status()
         return resp.json()["data"]
+
+
+class SubscriptionStillActive(Exception):
+    """Koniec predplatného v Paddle sa nepodarilo potvrdiť."""
+
+
+async def end_subscription(user) -> None:
+    """Ukončí predplatné hneď. Volá sa pred zmazaním účtu.
+
+    Bez toho by Paddle strhával platby ďalej, hoci účet už neexistuje a človek
+    sa nemá kde prihlásiť a zrušiť ich. `immediately` preto, že inak sa
+    pozastavené predplatné zrušiť nedá. Keď koniec nevieme potvrdiť, vyhodí
+    SubscriptionStillActive a účet sa zmazať nesmie.
+    """
+    subscription_id = user.paddle_subscription_id
+    # 'canceled' zapisuje len webhook z Paddle; iné stavy vie prepísať aj admin,
+    # preto sa na ne nespoliehame a radšej sa pýtame Paddle.
+    if not subscription_id or user.plus_status == "canceled":
+        return
+    url = f"{api_base()}/subscriptions/{subscription_id}"
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.post(
+                f"{url}/cancel",
+                json={"effective_from": "immediately"},
+                headers=_auth_headers(),
+            )
+            if resp.is_success:
+                return
+            if resp.status_code == 404:
+                logger.error(f"Paddle nepozná predplatné {subscription_id}, účet sa maže bez zrušenia")
+                return
+            # Odmietnuté zrušenie môže znamenať, že už zrušené je.
+            current = await client.get(url, headers=_auth_headers())
+            current.raise_for_status()
+            data = current.json()["data"]
+    except (httpx.HTTPError, KeyError, ValueError) as exc:
+        raise SubscriptionStillActive(f"{subscription_id}: {exc}") from exc
+    scheduled = data.get("scheduled_change") or {}
+    if data.get("status") == "canceled" or scheduled.get("action") == "cancel":
+        return
+    raise SubscriptionStillActive(
+        f"{subscription_id}: Paddle odmietol zrušenie ({resp.status_code}), stav {data.get('status')}"
+    )
 
 
 async def create_portal_session(customer_id: str, subscription_id: Optional[str] = None) -> str:

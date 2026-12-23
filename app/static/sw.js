@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lexinova-v73';
+const CACHE_NAME = 'lexinova-v74';
 const ASSETS_TO_CACHE = [
   '/manifest.json',
   '/favicon.ico',

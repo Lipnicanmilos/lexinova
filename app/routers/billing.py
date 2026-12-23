@@ -73,6 +73,22 @@ async def cancel_my_subscription(
     )
 
 
+async def end_subscription_before_delete(user: User) -> None:
+    """Pred zmazaním účtu (vlastného aj z administrácie) ukončí predplatné.
+
+    Keď sa to nedá potvrdiť, skončí 502 a účet ostane, inak by platby bežali
+    ďalej bez účtu, z ktorého sa dajú zrušiť.
+    """
+    try:
+        await billing_service.end_subscription(user)
+    except billing_service.SubscriptionStillActive as exc:
+        logger.error(f"Účet {user.id} nezmazaný, predplatné sa nepodarilo zrušiť: {exc}")
+        raise HTTPException(
+            status_code=502,
+            detail="Predplatné sa nepodarilo zrušiť, preto sme účet nezmazali. Skús to znova o hodinu.",
+        )
+
+
 @router.get("/api/v1/billing/portal")
 async def billing_portal(current_user: User = Depends(get_authenticated_user)):
     if not current_user.paddle_customer_id:

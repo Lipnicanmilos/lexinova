@@ -13,6 +13,7 @@ from app.models.category import Category
 from app.models.test_session import TestSession
 from app.models.pack import Pack
 from app.models.job_run import JobRun, JobRunHistory
+from app.routers.billing import end_subscription_before_delete
 from app.schemas.user import UserUpdate, PlusGrant
 from app.schemas.job import JobHourUpdate
 from app.services import scheduler
@@ -317,6 +318,8 @@ async def admin_delete_user(
     # S účtom balíčkov by zmizli slová aj pokrok všetkým, čo ich majú zapnuté.
     if db.query(Pack.key).join(Category, Category.id == Pack.category_id).filter(Category.user_id == user_id).first():
         raise HTTPException(status_code=400, detail="Tomuto účtu patria balíčky slovíčok, zmazať sa nedá.")
+
+    await end_subscription_before_delete(user)
 
     # Word.user_id nemá FK constraint -> mazať explicitne.
     # Poradie: test_sessions -> words -> categories -> user (kvôli FK na categories/users).

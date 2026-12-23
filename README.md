@@ -491,7 +491,7 @@ LexiNova/
 
 ### Používateľ
 - `GET /api/user` · `PATCH /api/user/plus` · `PATCH /api/user/dark-mode`
-- `DELETE /api/user` — zmazať účet (vrátane všetkých dát)
+- `DELETE /api/user` — zmazať účet (vrátane všetkých dát); najprv ukončí predplatné v Paddle, inak vráti 502 a účet ostane
 - `GET /api/user/stats` · `GET /api/user/export` — export dát (JSON)
 - `GET /api/dashboard` — používateľ + štatistiky + kategórie **jedným requestom**
 

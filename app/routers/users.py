@@ -16,6 +16,7 @@ from app.models.word import Word
 from app.models.test_session import TestSession
 from app.models.word_progress import WordProgress
 from app.routers.auth import password_strength_error
+from app.routers.billing import end_subscription_before_delete
 from app.services.auth_service import hash_password, verify_password
 from app.services.session_auth import get_authenticated_user
 from app.services.stats_service import (
@@ -127,6 +128,9 @@ async def delete_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_authenticated_user),
 ):
+    # Najprv predplatné, až potom údaje: keby zrušenie zlyhalo, účet ostane celý.
+    await end_subscription_before_delete(current_user)
+
     # GDPR: zmaž aj kontaktné správy (inquiries) viazané na e-mail používateľa.
     # Guard pre prípad, že tabuľka inquiries ešte neexistuje na danom deployi.
     if current_user.email:

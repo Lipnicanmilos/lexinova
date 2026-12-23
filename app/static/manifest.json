@@ -40,8 +40,8 @@
     {
       "name": "Opakovanie",
       "short_name": "Opakovanie",
-      "description": "Prehrávanie slovíčok",
-      "url": "/repeat",
+      "description": "Slová, ktoré sú dnes na rade",
+      "url": "/ucenie",
       "icons": [{ "src": "/static/icons/icon-192x192.png?v=2", "sizes": "192x192" }]
     },
     {

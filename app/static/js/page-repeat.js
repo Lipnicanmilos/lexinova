@@ -36,13 +36,16 @@ let words = [], currentIndex = 0, isFlipped = false;
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        initOfflineUI();
-
         const params = new URLSearchParams(window.location.search);
         categoryId = params.get('category');
         level      = params.get('level');  // null = všetky levely ("Všetky slová")
 
-        if (!categoryId) { showMessage('Invalid parameters', 'error'); document.getElementById('loading').style.display = 'none'; return; }
+        /* Bez sady sem vedie skratka zo starších inštalácií: nech si človek sadu
+           vyberie. Presmerovať to musí stránka, nie server. `/repeat` bez
+           parametrov si totiž service worker ukladá ako kostru pre offline. */
+        if (!categoryId) { window.location.replace('/sady'); return; }
+
+        initOfflineUI();
 
         loadPlaySettings();
         wirePlaySettings();

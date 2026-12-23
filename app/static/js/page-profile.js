@@ -186,6 +186,7 @@ let currentLang = localStorage.getItem('preferredLang') || 'sk';
         // Prázdny reťazec vráti tlačidlu jeho vlastné zobrazenie z CSS.
         manage.style.display = showSubActions ? '' : 'none';
         cancel.style.display = showSubActions ? '' : 'none';
+        document.getElementById('deleteSubNote').style.display = showSubActions ? '' : 'none';
         loadUserStats(s.is_plus);
     }
 
@@ -300,12 +301,29 @@ let currentLang = localStorage.getItem('preferredLang') || 'sk';
         setTimeout(() => m.style.display = 'none', 3000);
     }
 
-    function openDeleteModal()  { document.getElementById('deleteModal').style.display = 'flex'; }
+    function openDeleteModal() {
+        document.getElementById('deleteError').style.display = 'none';
+        document.getElementById('deleteModal').style.display = 'flex';
+    }
     function closeDeleteModal() { document.getElementById('deleteModal').style.display = 'none'; }
 
-    async function confirmDeleteAccount() {
-        const res = await fetch('/api/user', { method:'DELETE' });
-        if (res.ok) window.location.href = '/login';
+    /* Chyba patrí do okna, nie do hlášky na tri sekundy: človek musí vedieť, že
+       účet (a s ním aj predplatné) ostal. */
+    async function confirmDeleteAccount(btn) {
+        const sk = currentLang === 'sk';
+        const err = document.getElementById('deleteError');
+        err.style.display = 'none';
+        btn.disabled = true;
+        try {
+            const res = await fetch('/api/user', { method:'DELETE' });
+            if (res.ok) { window.location.href = '/login'; return; }
+            err.textContent = res.status === 502
+                ? (sk ? 'Predplatné sa nepodarilo zrušiť, preto sme účet nezmazali. Skús to znova o hodinu alebo nám napíš.'
+                      : 'We could not cancel your subscription, so your account was not deleted. Try again in an hour or write to us.')
+                : (sk ? 'Účet sa nepodarilo zmazať. Skús to znova.' : 'Could not delete the account. Please try again.');
+        } catch { err.textContent = sk ? 'Chyba spojenia. Účet sa nezmazal.' : 'Connection error. The account was not deleted.'; }
+        err.style.display = '';
+        btn.disabled = false;
     }
 
     function logout() { fetch('/api/v1/logout', {method:'POST'}).then(() => window.location.href = '/login'); }
