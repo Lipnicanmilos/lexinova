@@ -22,11 +22,22 @@ if not DATABASE_URL:
 # `pool_pre_ping` zámerne NIE JE zapnutý — posielal by `SELECT 1` pred každým
 # vypožičaním spojenia, čo je pri vzdialenej databáze ~112 ms na každý request.
 # Namiesto toho pingáme len spojenie, ktoré chvíľu ležalo (nižšie).
-_engine_kwargs = {"pool_recycle": 1800}
-if DATABASE_URL.startswith("postgresql"):
-    _engine_kwargs["executemany_mode"] = "values_plus_batch"
+#
+# `connect_timeout` platí pre každú adresu servera zvlášť a Supabase ich má tri,
+# takže na nedostupnú databázu sa čaká najviac asi 15 sekúnd. Bez neho rozhodoval
+# operačný systém a čakalo sa celé minúty (výpadok 20. 12. 2026).
+CONNECT_TIMEOUT_SECONDS = 5
 
-engine = create_engine(DATABASE_URL, **_engine_kwargs)
+
+def engine_options(url: str) -> dict:
+    options = {"pool_recycle": 1800}
+    if url.startswith("postgresql"):
+        options["executemany_mode"] = "values_plus_batch"
+        options["connect_args"] = {"connect_timeout": CONNECT_TIMEOUT_SECONDS}
+    return options
+
+
+engine = create_engine(DATABASE_URL, **engine_options(DATABASE_URL))
 
 # Po akej dobe nečinnosti sa spojenie pred použitím overí. Spojenia umierajú, keď
 # Cloud Run uspí inštanciu alebo Supabase zavrie nečinné spojenie — nie medzi

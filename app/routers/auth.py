@@ -367,6 +367,19 @@ def _restore_oauth_state(request: Request) -> str:
 @router.get("/auth/google/callback", name="google_callback")
 async def google_callback(request: Request, db: Session = Depends(get_db)):
     logger.info("Google callback started")
+    if not request.query_params.get("code") and not request.query_params.get("error"):
+        # Google vždy vráti `code` alebo `error`. Bez nich sem prišiel niekto
+        # rovno (22. a 23. 12. 2026 trikrát, najskôr robot), takže to nie je
+        # zlyhané prihlásenie a nemá chodiť ako chyba e-mailom. Uložený state
+        # ostáva, aby sme nezhodili prihlásenie rozbehnuté vedľa.
+        logger.warning(
+            "Google callback bez code aj error (fetch_site=%s, referer=%s, ua=%s)",
+            request.headers.get("sec-fetch-site") or "-",
+            urlparse(request.headers.get("referer") or "").hostname or "-",
+            (request.headers.get("user-agent") or "-")[:200],
+        )
+        target = "/dashboard" if request.session.get("user") else "/login"
+        return RedirectResponse(url=target, status_code=303)
     state_source = _restore_oauth_state(request)
     next_path = _restore_next(request)
     try:
