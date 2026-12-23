@@ -86,7 +86,7 @@ class PasswordReset(BaseModel):
 
 
 @router.post("/api/v1/register")
-@limiter.limit("5/hour")
+@limiter.limit("60/hour")  # trieda či internát ide spoza jednej IP (ako /classes/join-new)
 async def register(
     request: Request,
     user_data: UserRegister,
@@ -214,6 +214,10 @@ OAUTH_STATE_TTL = 3600
 # Google flow prechádza cez Google a späť, takže cieľ musí niekde prežiť — rovnako
 # ako state ho držíme v session aj vo vlastnej cookie.
 OAUTH_NEXT_COOKIE = "oauth_next"
+
+# Značka na konci adresy po registrácii cez Google; prečíta a zmaže ju
+# partials/analytics.html.
+GOOGLE_SIGNUP_MARK = "registracia=google"
 
 
 # Koľko rozbehnutých Google prihlásení naraz cookie unesie. Viac pokusov za sebou
@@ -436,7 +440,7 @@ Tím LexiNova
         # Podpísaný URL token (60s TTL) — session nastavíme až v /auth/finalize,
         # nie tu, aby sme obišli Cloud Run bug kde Set-Cookie z callback response
         # sa stratí pred tým, než browser pošle /dashboard request.
-        token = _signer.dumps({"user": session_user, "next": next_path})
+        token = _signer.dumps({"user": session_user, "next": next_path, "new": new_user})
         response = RedirectResponse(url=f"/auth/finalize?t={token}", status_code=303)
         response.delete_cookie(OAUTH_STATE_COOKIE, path="/auth")
         response.delete_cookie(OAUTH_NEXT_COOKIE, path="/auth")
@@ -492,6 +496,11 @@ async def google_finalize(request: Request, t: str):
 
     request.session["user"] = session_user
     logger.info(f"Session finalized for user_id: {session_user['id']}, next: {target}")
+    # Registráciu od prihlásenia vie rozlíšiť len server, meria ju ale stránka
+    # (partials/analytics.html). Za mriežkou preto, že tá na server nechodí
+    # a adresu stránky pre cache ani pre štatistiky nemení.
+    if payload.get("new") is True:
+        target += ("&" if "#" in target else "#") + GOOGLE_SIGNUP_MARK
     return RedirectResponse(url=target, status_code=303)
 
 

@@ -17,4 +17,13 @@
       if (window.plausible) window.plausible(name, props ? { props: props } : undefined);
     } catch (e) {}
   };
+  /* Nový účet cez Google: server to za mriežku napíše pri návrate z Google
+     (/auth/finalize). Značku hneď zmažeme, aby obnovenie stránky nepočítalo
+     registráciu znova a aby v adrese ostalo len to, čo tam patrí. */
+  (function () {
+    var mark = /[#&]registracia=google$/;
+    if (!mark.test(location.hash)) return;
+    history.replaceState(null, '', location.pathname + location.search + location.hash.replace(mark, ''));
+    window.lexiTrack('Registracia', { metoda: 'google' });
+  })();
 </script>

@@ -273,13 +273,17 @@
             });
             const data = await res.json();
             if (res.ok) {
-                // Cieľ funnelu. Google registrácia sa tu nemeria — prechádza cez
-                // /auth/google a na klientovi ju nevieme odlíšiť od prihlásenia.
+                // Cieľ funnelu. Registráciu cez Google meria partials/analytics.html
+                // po návrate z Google, lebo sem sa už človek nevráti.
                 window.lexiTrack('Registracia', { metoda: 'email' });
                 showMsg(currentLang === 'sk' ? 'Účet vytvorený! Presmerovanie…' : 'Account created! Redirecting…', 'success');
                 setTimeout(() => { window.location.href = safeNextUrl(); }, 1200);
             } else {
-                const fallback = currentLang === 'sk' ? 'Registrácia zlyhala.' : 'Registration failed.';
+                const sk = currentLang === 'sk';
+                const fallback = res.status === 429
+                    ? (sk ? 'Z tvojej siete sa práve registruje veľa ľudí. Skús to o hodinu alebo pokračuj cez Google.'
+                          : 'Many people are signing up from your network right now. Try again in an hour or continue with Google.')
+                    : (sk ? 'Registrácia zlyhala.' : 'Registration failed.');
                 showMsg(detailMsg(data, fallback), 'error');
                 btn.disabled = false; btn.textContent = origText;
             }
