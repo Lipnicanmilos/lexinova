@@ -15,7 +15,9 @@ from app.models.school_class import ClassCategory, ClassMember, SchoolClass
 from app.models.user import User
 from app.models.word import KnowledgeLevel, Word
 from app.models.word_progress import WordProgress
-from app.services.learning import CARD, CHOICE, CLOZE, LISTEN, NEW_PER_SESSION, SESSION_SIZE, exercises_for
+from app.services.learning import (
+    CARD, CHOICE, CLOZE, LISTEN, NEW_BLOCK, NEW_MAX, NEW_MIN, SESSION_SIZE, exercises_for, weave_new,
+)
 from app.services.limits import CATEGORY_LIMIT_FREE
 from app.services.srs import BOX_INTERVAL_DAYS, MAX_BOX, apply_answer, apply_manual_level
 from app.utils import utcnow
@@ -305,7 +307,10 @@ def test_today_summary_counts_due_and_new(client, db_factory):
 
     today = client.get("/api/dashboard", params={"today": 1}).json()["today"]
     # „e" príde do 24 hodín (Dnes ho ukáže ako „príde zajtra"), „d" až o štyri dni.
-    assert today == {"due": 1, "new": 2, "tomorrow": 1, "session_size": SESSION_SIZE}
+    assert today == {
+        "due": 1, "new": 2, "tomorrow": 1, "session_size": SESSION_SIZE,
+        "session_words": 3, "session_new": 2,
+    }
     # Sady a Štatistiky dávku neplatia.
     assert "today" not in client.get("/api/dashboard").json()
 
@@ -351,7 +356,7 @@ def test_query_count_does_not_grow_with_the_session(client, db_factory):
             statements.append(statement)
     event.listen(bind, "before_cursor_execute", count)
     try:
-        assert len(_session(client)) == SESSION_SIZE
+        assert len({item["id"] for item in _session(client)}) == SESSION_SIZE
     finally:
         event.remove(bind, "before_cursor_execute", count)
     assert len(statements) <= 6, statements
@@ -533,12 +538,13 @@ def test_new_words_get_a_place_even_behind_a_long_queue(client, db_factory):
     words = {item["original_word"] for item in _session(client)}
     assert len(words) == SESSION_SIZE
     # Nové idú z najnovšej sady od začiatku, zvyšok je najdlhšie čakajúce opakovanie.
-    assert {w for w in words if not w.startswith("due")} == {f"fresh{i}" for i in range(NEW_PER_SESSION)}
-    oldest = range(SESSION_SIZE * 3 - (SESSION_SIZE - NEW_PER_SESSION), SESSION_SIZE * 3)
+    assert {w for w in words if not w.startswith("due")} == {f"fresh{i}" for i in range(NEW_MIN)}
+    oldest = range(SESSION_SIZE * 3 - (SESSION_SIZE - NEW_MIN), SESSION_SIZE * 3)
     assert {w for w in words if w.startswith("due")} == {f"due{i}" for i in oldest}
 
 
-def test_new_words_fill_the_session_when_little_is_due(client, db_factory):
+def test_new_words_are_capped_when_little_is_due(client, db_factory):
+    """Dvanásť nových slov naraz si nikto nezapamätá."""
     email = "srs-new-fill@example.com"
     _login(client, email)
     db = db_factory()
@@ -552,7 +558,7 @@ def test_new_words_fill_the_session_when_little_is_due(client, db_factory):
         db.close()
 
     words = {item["original_word"] for item in _session(client)}
-    assert words == {"due"} | {f"fresh{i}" for i in range(SESSION_SIZE - 1)}
+    assert words == {"due"} | {f"fresh{i}" for i in range(NEW_MAX)}
 
 
 def test_dashboard_tells_how_many_words_were_done_today(client, db_factory):
@@ -565,8 +571,120 @@ def test_dashboard_tells_how_many_words_were_done_today(client, db_factory):
     finally:
         db.close()
 
-    items = _session(client)
+    word_ids = {item["id"] for item in _session(client)}
     client.post("/api/v1/words/test/submit",
-                json=[{"word_id": item["id"], "is_correct": i == 0} for i, item in enumerate(items)])
+                json=[{"word_id": word_id, "is_correct": i == 0} for i, word_id in enumerate(word_ids)])
 
     assert client.get("/api/dashboard").json()["stats"]["activity"][-1]["cards"] == 3
+
+
+# ── nové slovo: kartička a o chvíľu otázka ──
+
+def test_first_session_asks_about_every_new_word(client, db_factory):
+    """Prvé učenie boli samé kartičky: kto nevedel nič, skončil na „0 %"."""
+    email = "srs-first@example.com"
+    _login(client, email)
+    db = db_factory()
+    try:
+        _set(db, _user(db, email).id, words=[(f"word{i}", f"slovo{i}") for i in range(40)])
+    finally:
+        db.close()
+
+    items = _session(client)
+    cards = [item for item in items if item["exercise"] == CARD]
+    questions = [item for item in items if item["exercise"] != CARD]
+    assert [card["original_word"] for card in cards] == [f"word{i}" for i in range(NEW_MAX)]
+    assert {q["id"] for q in questions} == {c["id"] for c in cards}
+    assert len(questions) == NEW_MAX
+    assert {q["exercise"] for q in questions} == {CHOICE, LISTEN}
+    assert all(item["is_new"] for item in items)
+    order = [(item["id"], item["exercise"] == CARD) for item in items]
+    for card in cards:
+        assert order.index((card["id"], True)) < order.index((card["id"], False))
+    # Nikdy viac než jeden blok kartičiek za sebou a otázka nikdy hneď po svojej kartičke.
+    kinds = "".join("k" if item["exercise"] == CARD else "o" for item in items)
+    assert kinds == ("k" * NEW_BLOCK + "o" * NEW_BLOCK) * (NEW_MAX // NEW_BLOCK)
+    assert all(a["id"] != b["id"] for a, b in zip(items, items[1:]))
+
+
+def test_dashboard_announces_the_real_size_of_the_session(client, db_factory):
+    """Dnes sľúbi počet slov, učenie ich musí mať presne toľko."""
+    email = "srs-announce@example.com"
+    _login(client, email)
+    db = db_factory()
+    try:
+        user_id = _user(db, email).id
+        category_id = _set(db, user_id, words=[(f"new{i}", f"nové{i}") for i in range(20)])
+    finally:
+        db.close()
+
+    for due in (0, 4, 8, 10, 15):
+        db = db_factory()
+        try:
+            have = db.query(Word).filter(Word.user_id == user_id, Word.box == 1).count()
+            for i in range(have, due):
+                db.add(Word(original_word=f"due{i}", translation=f"rada{i}", category_id=category_id,
+                            user_id=user_id, box=1, due_at=utcnow() - timedelta(days=1)))
+            db.commit()
+        finally:
+            db.close()
+        today = client.get("/api/dashboard", params={"today": 1}).json()["today"]
+        items = _session(client)
+        assert len({item["id"] for item in items}) == today["session_words"], due
+        assert len({item["id"] for item in items if item["is_new"]}) == today["session_new"], due
+
+
+def _introduced(count):
+    return [({"id": i, "exercise": CARD}, {"id": i, "exercise": CHOICE}) for i in range(count)]
+
+
+@pytest.mark.parametrize("new", range(1, 9))
+@pytest.mark.parametrize("due", (0, 1, 2, 5, 9))
+def test_new_words_are_woven_between_reviews(new, due):
+    reviews = [{"id": 100 + i, "exercise": LISTEN} for i in range(due)]
+    for seed in range(20):
+        items = weave_new(list(reviews), _introduced(new), random.Random(seed))
+        assert len(items) == due + 2 * new
+        assert [i for i in items if i["id"] >= 100] == reviews     # opakovanie ostane, ako bolo
+        seen = set()
+        for previous, item in zip([None, *items], items):
+            if item["id"] >= 100:
+                continue
+            if item["exercise"] == CARD:
+                seen.add(item["id"])
+            else:
+                assert item["id"] in seen
+                # Jediné nové slovo bez opakovania inú možnosť nemá.
+                assert previous["id"] != item["id"] or (new == 1 and due == 0)
+
+
+def test_new_word_in_a_single_word_set_is_only_a_card(client, db_factory):
+    """Bez možností na výber sa slovo hodnotí na kartičke ako doteraz."""
+    email = "srs-new-single@example.com"
+    _login(client, email)
+    db = db_factory()
+    try:
+        _set(db, _user(db, email).id, words=[("dog", "pes")])
+    finally:
+        db.close()
+
+    assert [item["exercise"] for item in _session(client)] == [CARD]
+
+
+def test_learning_screen_does_not_end_on_zero(client):
+    """Nové slovo sa zapíše raz, chyba sa vráti na konci a „0 %" sa neukáže."""
+    import io
+
+    _login(client, "srs-end@example.com")
+    page = client.get("/ucenie").text
+    script = io.open("app/static/js/page-learn.js", encoding="utf-8").read()
+    demo = client.get("/demo").text
+    for source in (page + script, demo):
+        for button in ("btnAlready", "btnGotIt"):
+            assert f'id="{button}"' in source
+            assert f"$('{button}').addEventListener('click'" in source
+        assert "items.push(retryOf(item))" in source
+        assert "if (item.retry) return;" in source
+    assert "const asCount = onlyNew || !rightCount;" in script
+    # Odchod medzi kartičkou a otázkou slovo nestratí.
+    assert "[...awaiting].map(id => ({ word_id: id, is_correct: false }))" in script

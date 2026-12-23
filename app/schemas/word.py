@@ -92,9 +92,11 @@ class ClozeItem(BaseModel):
 
 class LearnItem(BaseModel):
     """Jedna úloha v učení. `exercise` je card, choice, cloze alebo listen;
-    možnosti a veta sú len pri úlohách, ktoré ich potrebujú."""
+    možnosti a veta sú len pri úlohách, ktoré ich potrebujú. Slovo s `is_new`
+    je v dávke dvakrát: na kartičke a potom ako otázka."""
     id: int
     exercise: str
+    is_new: bool = False
     original_word: str
     translation: str
     language_from: Optional[str] = "en"

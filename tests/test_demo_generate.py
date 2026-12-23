@@ -169,14 +169,17 @@ def test_sentences_from_ai_are_kept():
 def test_every_word_is_a_card_first_then_comes_back_as_a_question():
     tasks = demo_service.build_lesson(demo_service.BUNDLED_SETS[0])
 
-    cards = tasks[:demo_service.DEMO_WORD_COUNT]
-    questions = tasks[demo_service.DEMO_WORD_COUNT:]
-    assert {t["exercise"] for t in cards} == {"card"}
+    cards = [t for t in tasks if t["exercise"] == "card"]
+    questions = [t for t in tasks if t["exercise"] != "card"]
     assert len({t["id"] for t in cards}) == demo_service.DEMO_WORD_COUNT
-    assert len(questions) == len(demo_service.DEMO_QUESTION_BOXES)
-    assert questions[0]["exercise"] == "choice"
-    assert questions[1]["exercise"] == "cloze"
-    assert questions[2]["exercise"] in ("cloze", "listen")
+    assert {t["id"] for t in questions} == {t["id"] for t in cards}
+    # Ako v appke: po pár kartičkách hneď otázky na ne, nie všetky až na konci.
+    assert "".join("k" if t["exercise"] == "card" else "o" for t in tasks) == "kkookkkooo"
+    kinds = {t["id"]: t["exercise"] for t in questions}
+    first, second, third, fourth, fifth = [kinds[t["id"]] for t in cards]
+    assert first == fourth == "choice"
+    assert second == fifth == "cloze"
+    assert third in ("cloze", "listen")
     # Otázka je o slove, ktoré návštevník už videl, a odpoveď je medzi možnosťami.
     assert {t["id"] for t in questions} <= {t["id"] for t in cards}
     assert all(t["answer"] in t["options"] for t in questions)
@@ -196,9 +199,9 @@ def test_older_cached_set_without_sentences_falls_back_to_choice():
             ("seat", "sedadlo"), ("crew", "posádka"),
         ]],
     }
-    exercises = [t["exercise"] for t in demo_service.build_lesson(demo_set)[5:]]
-    assert exercises[:2] == ["choice", "choice"]
-    assert exercises[2] in ("choice", "listen")
+    exercises = [t["exercise"] for t in demo_service.build_lesson(demo_set) if t["exercise"] != "card"]
+    assert len(exercises) == 5
+    assert set(exercises) <= {"choice", "listen"}
 
 
 def test_single_word_set_has_no_questions():

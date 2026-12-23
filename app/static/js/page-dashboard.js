@@ -129,9 +129,10 @@ function renderToday(stats, today, failure) {
     }
 
     const learned = cardsToday(stats);
-    const n = Math.min(today.session_size, today.due + today.new);
+    const n = today.session_words;
     if (learned < today.session_size && (today.due > 0 || (today.new > 0 && !learned))) {
-        const minutes = Math.max(1, Math.ceil(n / 3));
+        // Nové slovo má v učení dve úlohy, kartičku a otázku.
+        const minutes = Math.max(1, Math.ceil((n + today.session_new) / 3));
         setTodayCard({
             title: `${n} ${wordsLabel(n)}`,
             meta: sk ? `Asi ${minutes} min. Vyberiem ich za teba.` : `About ${minutes} min. I'll pick them for you.`,

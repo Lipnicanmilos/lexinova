@@ -230,6 +230,10 @@
             <button type="button" class="app-btn outline lg" id="btnDont"></button>
             <button type="button" class="app-btn primary lg" id="btnKnow"></button>
         </div>
+        <div class="learn-answers" id="cardNewAnswers" hidden>
+            <button type="button" class="app-btn outline lg" id="btnAlready"></button>
+            <button type="button" class="app-btn primary lg" id="btnGotIt"></button>
+        </div>
     </section>
 
     <!-- Otázka: význam slova, doplnenie do vety alebo počúvanie. -->
@@ -282,11 +286,13 @@ const LABELS = {
         playWord:   'Play the word',
         play:       'Play',
         stageCard:  'New word',
-        stageBack:  'The word comes back. In the app after a few days, here right away.',
+        stageBack:  'The word comes back as a question',
+        stageRetry: 'Once more, this one was tricky',
         praise:     ['Correct!', 'Great!', 'Exactly!'], notYet: 'No worries, it will come back.',
         flipHint:   'Tap to see the translation',
         btnDont:    "Don't know",
         btnKnow:    'Know',
+        btnAlready: 'I know it',
         next:       'Next',
         askChoice:  'What does it mean?',
         askCloze:   'Fill in the sentence',
@@ -294,8 +300,8 @@ const LABELS = {
         cantListen: "I can't listen right now",
         askRecall:  'How do you say it?',
         doneTitle:  'Done',
-        score:      (right, total) => `${right} of ${total} correct`,
-        doneExplain: "In the app, what you knew comes back in a few days and what you didn't comes back tomorrow. You don't have to pick anything: the words that are due wait for you on the Today screen.",
+        score:      n => n === 1 ? '1 new word' : `${n} new words`,
+        doneExplain: "In the app these words come back tomorrow, then after three days, then after a week. You don't have to pick anything: the words that are due wait for you on the Today screen.",
         ctaPrimary: 'Create free account',
         donePlan:   "The demo is not saved. A free account gets AI 3× a day from a topic or a photo, and 5 sets of 30 words each. YouTube videos and no limits come with PLUS.",
         retry:      'Try another topic',
@@ -315,11 +321,13 @@ const LABELS = {
         playWord:   'Prehrať slovo',
         play:       'Prehrať',
         stageCard:  'Nové slovo',
-        stageBack:  'Slovo sa vracia. V appke o pár dní, tu hneď.',
+        stageBack:  'Slovo sa vracia ako otázka',
+        stageRetry: 'Ešte raz, čo nešlo',
         praise:     ['Správne!', 'Výborne!', 'Presne tak!'], notYet: 'Nevadí, príde znova.',
         flipHint:   'Klikni a ukáže sa preklad',
         btnDont:    'Neviem',
         btnKnow:    'Viem',
+        btnAlready: 'Už viem',
         next:       'Ďalej',
         askChoice:  'Čo to znamená?',
         askCloze:   'Doplň do vety',
@@ -327,8 +335,8 @@ const LABELS = {
         cantListen: 'Teraz nemôžem počúvať',
         askRecall:  'Ako sa to povie?',
         doneTitle:  'Hotovo',
-        score:      (right, total) => `${right} z ${total} správne`,
-        doneExplain: 'V appke sa to, čo si vedel, vráti až o pár dní, a to, čo nie, príde znova zajtra. Nemusíš nič vyberať: slová, ktoré sú na rade, ťa čakajú na obrazovke Dnes.',
+        score:      n => n === 1 ? '1 nové slovo' : n < 5 ? `${n} nové slová` : `${n} nových slov`,
+        doneExplain: 'V appke tieto slová prídu znova zajtra, potom o tri dni a potom o týždeň. Nemusíš nič vyberať: slová, ktoré sú na rade, ťa čakajú na obrazovke Dnes.',
         ctaPrimary: 'Vytvoriť bezplatný účet',
         donePlan:   'Ukážka sa neukladá. Účet zadarmo má AI 3× denne z témy aj z fotky a 5 sád po 30 slov. YouTube videá a žiadne limity sú v PLUS.',
         retry:      'Skúsiť inú tému',
@@ -392,6 +400,8 @@ function setLang(lang) {
     $('cardHint').textContent   = L.flipHint;
     $('btnDont').textContent    = L.btnDont;
     $('btnKnow').textContent    = L.btnKnow;
+    $('btnAlready').textContent = L.btnAlready;
+    $('btnGotIt').textContent   = L.next;
     $('btnNext').textContent    = L.next;
     $('btnCantListen').textContent = L.cantListen;
     $('doneTitle').textContent  = L.doneTitle;
@@ -479,7 +489,7 @@ function showView(id) {
 }
 
 function startDemo() {
-    items = generated.tasks;
+    items = [...generated.tasks];
     idx = 0; rightCount = 0; wrongItems = []; muted = false;
 
     const L = LABELS[currentLang];
@@ -498,9 +508,21 @@ function showItem() {
     $('learnFill').style.width = `${Math.round(idx / items.length * 100)}%`;
     $('learnCount').textContent = `${idx + 1} / ${items.length}`;
     const item = items[idx];
-    $('stageNote').textContent = LABELS[currentLang][item.exercise === 'card' ? 'stageCard' : 'stageBack'];
+    $('stageNote').textContent = LABELS[currentLang][
+        item.retry ? 'stageRetry' : item.exercise === 'card' ? 'stageCard' : 'stageBack'];
     if (item.exercise === 'card') showCard(item);
     else showQuestion(item);
+}
+
+/* Chyba sa ešte raz vráti na konci, s možnosťami v inom poradí. Do výsledku sa
+   ráta prvá odpoveď, druhá je už len na zapamätanie. */
+function retryOf(item) {
+    return { ...item, retry: true, options: [...(item.options || [])].sort(() => Math.random() - .5) };
+}
+
+/* Otázka na nové slovo, ktoré je práve na kartičke; -1, keď v sade nemá z čoho byť. */
+function questionIndex(item) {
+    return item.is_new ? items.findIndex((other, i) => i > idx && other.id === item.id) : -1;
 }
 
 function showCard(item) {
@@ -511,6 +533,7 @@ function showCard(item) {
     $('cardBack').hidden = true;
     $('cardHint').hidden = false;
     $('cardAnswers').hidden = true;
+    $('cardNewAnswers').hidden = true;
     $('cardSpeak').hidden = !LexiSpeech.available;
     $('flashcard').classList.remove('flipped');
     // Kartička sa sama nečíta, rovnako ako na /ucenie.
@@ -522,7 +545,9 @@ function revealCard() {
     revealed = true;
     $('cardBack').hidden = false;
     $('cardHint').hidden = true;
-    $('cardAnswers').hidden = false;
+    const asksLater = questionIndex(items[idx]) >= 0;
+    $('cardAnswers').hidden = asksLater;
+    $('cardNewAnswers').hidden = !asksLater;
     $('flashcard').classList.add('flipped');
 }
 
@@ -604,11 +629,13 @@ function chooseOption(i) {
     $('btnNext').focus();
 }
 
-/* Na rozdiel od /ucenie sa slovo v ukážke objaví dvakrát, ale do zoznamu
-   „toto ti nešlo" patrí raz. */
 function recordAnswer(item, correct) {
+    if (item.retry) return;
     if (correct) rightCount++;
-    else if (!wrongItems.some(w => w.id === item.id)) wrongItems.push(item);
+    else {
+        wrongItems.push(item);
+        items.push(retryOf(item));
+    }
 }
 
 function nextItem() {
@@ -625,8 +652,19 @@ function answerCard(correct) {
     nextItem();
 }
 
+/* Nové slovo: „Už viem" otázku naň vyhodí, „Ďalej" ju nechá prísť o chvíľu. */
+function answerNewCard(known) {
+    const item = items[idx];
+    const question = item ? questionIndex(item) : -1;
+    if (!revealed || answered || question < 0) return;
+    answered = true;
+    if (known) items.splice(question, 1);
+    window.throwCard?.(true);
+    nextItem();
+}
+
 function finish() {
-    $('doneScore').textContent = LABELS[currentLang].score(rightCount, items.length);
+    $('doneScore').textContent = LABELS[currentLang].score(new Set(items.map(item => item.id)).size);
     $('doneWrong').replaceChildren(...wrongItems.map(item => {
         const li = document.createElement('li');
         const word = document.createElement('b');
@@ -668,6 +706,8 @@ $('cardSpeak').addEventListener('click', e => {
 });
 $('btnKnow').addEventListener('click', () => answerCard(true));
 $('btnDont').addEventListener('click', () => answerCard(false));
+$('btnAlready').addEventListener('click', () => answerNewCard(true));
+$('btnGotIt').addEventListener('click', () => answerNewCard(false));
 $('btnNext').addEventListener('click', nextItem);
 $('questionPlay').addEventListener('click', () => speak(items[idx].original_word, items[idx]));
 $('btnCantListen').addEventListener('click', cantListen);
@@ -676,9 +716,15 @@ document.addEventListener('keydown', e => {
     const item = items[idx];
     if (!item || e.ctrlKey || e.metaKey || e.altKey) return;
     if (item.exercise === 'card') {
-        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); revealCard(); }
-        else if (e.key === '1') answerCard(false);
-        else if (e.key === '2') answerCard(true);
+        const asksLater = questionIndex(item) >= 0;
+        if (e.key === ' ' || e.key === 'Enter') {
+            if (e.target.closest?.('.learn-answers')) return;  // zaostrené tlačidlo rieši prehliadač
+            e.preventDefault();
+            if (!revealed) revealCard();
+            else if (asksLater) answerNewCard(false);
+        }
+        else if (e.key === '1') asksLater ? answerNewCard(true) : answerCard(false);
+        else if (e.key === '2') asksLater ? answerNewCard(false) : answerCard(true);
         return;
     }
     if (/^[1-9]$/.test(e.key)) chooseOption(Number(e.key) - 1);

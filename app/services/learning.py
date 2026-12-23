@@ -2,16 +2,18 @@
 
 Používateľ si nevyberá sadu, skupinu slov ani režim. Server vezme, čo je na rade
 (naprieč sadami, so zámkom free účtu), a ku každému slovu zvolí úlohu podľa toho,
-ako dobre ho už vie: nové slovo sa ukáže na kartičke, potom sa spoznáva medzi
-možnosťami alebo sluchom a nakoniec dopĺňa do vety. Úlohy sa v učení striedajú.
+ako dobre ho už vie: nové slovo sa ukáže na kartičke a o chvíľu sa naň opýta,
+potom sa spoznáva medzi možnosťami alebo sluchom a nakoniec dopĺňa do vety.
+Úlohy sa v učení striedajú.
 
 Slová z vlastných sád majú pokrok na `words`, slová zo spoločných sád (trieda,
 zapnutý balíček) na `word_progress`, lebo patria niekomu inému. Obidve cesty sa tu spájajú do `Entry`.
 Nad vzdialenou databázou platíme za počet dotazov, preto ani jeden nie je v cykle.
 """
+import math
 import random
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -32,7 +34,12 @@ from app.utils import utcnow
 SESSION_SIZE = 12
 # Koľko miest v ňom patrí novým slovám, aj keď na opakovanie čaká viac, než sa
 # zmestí. Bez nich by sa nová sada pri stovkách starých slov nedostala na rad.
-NEW_PER_SESSION = 3
+NEW_MIN = 3
+# A koľko najviac, aj keď na opakovanie nečaká nič. Nové slovo má v učení dve
+# úlohy, kartičku a otázku, a dvanásť nových naraz si nikto nezapamätá.
+NEW_MAX = 6
+# Najviac koľko nových kartičiek ide za sebou, kým prídu otázky na ne.
+NEW_BLOCK = 3
 # Koľko slov sa dá naraz prelistovať. Listovanie má koniec, inak by sa točili tie isté.
 FEED_SIZE = 40
 
@@ -106,8 +113,15 @@ def _has_own(scope: Scope) -> bool:
     return scope.own_ids is None or bool(scope.own_ids)
 
 
+def new_slots(due: int, size: int = SESSION_SIZE) -> int:
+    """Koľko nových slov patrí do učenia, keď na opakovanie čaká `due` slov."""
+    return max(NEW_MIN, min(NEW_MAX, size - due))
+
+
 def get_today_summary(db: Session, user: User, now: Optional[datetime] = None) -> dict:
     """Koľko slov je na rade, koľko nových čaká a koľko príde do 24 hodín.
+    `session_words` a `session_new` je veľkosť najbližšieho učenia, rovnaká, akú
+    poskladá `select_entries`.
 
     `tomorrow` ide tým istým dotazom ako ostatné čísla — Dnes ním ukazuje, že
     zajtra je dôvod vrátiť sa, a databáza je za oceánom (rátame round-tripy)."""
@@ -137,7 +151,11 @@ def get_today_summary(db: Session, user: User, now: Optional[datetime] = None) -
         due += int(row[0] or 0)
         new += int(row[1] or 0)
         tomorrow += int(row[2] or 0)
-    return {"due": due, "new": new, "tomorrow": tomorrow, "session_size": SESSION_SIZE}
+    session_new = min(new, new_slots(due))
+    return {
+        "due": due, "new": new, "tomorrow": tomorrow, "session_size": SESSION_SIZE,
+        "session_words": min(SESSION_SIZE, due + session_new), "session_new": session_new,
+    }
 
 
 def _null_first(column):
@@ -164,13 +182,13 @@ def _due_and_new(query, model, size: int):
 
 def select_entries(
     db: Session, user: User, scope: Scope, extra: bool = False,
-    size: int = SESSION_SIZE, now: Optional[datetime] = None, min_new: int = 0,
+    size: int = SESSION_SIZE, now: Optional[datetime] = None,
 ) -> list:
     """Slová do jedného učenia.
 
     Najprv, čo je na rade (najstarší termín prvý), voľné miesta doplnia nové
-    slová — z najnovšej sady, v poradí, v akom v nej stoja. `min_new` miest
-    dostanú nové slová, aj keby dávku zaplnilo opakovanie. `extra` je učenie
+    slová — z najnovšej sady, v poradí, v akom v nej stoja. Koľko ich je
+    najmenej a najviac, určuje `new_slots`. `extra` je učenie
     navyše: čo si používateľ najdlhšie neskúšal, bez ohľadu na termín.
     """
     now = now or utcnow()
@@ -207,7 +225,7 @@ def select_entries(
     entries.sort(key=lambda e: (e.due_at or now, -e.word.category_id, e.word.id))
     due = [e for e in entries if e.due_at is not None]
     new = [e for e in entries if e.due_at is None]
-    new = new[:max(min_new, size - len(due))]
+    new = new[:new_slots(len(due), size)]
     return due[:size - len(new)] + new
 
 
@@ -335,27 +353,68 @@ def mix_exercises(items: list, rng=random) -> list:
     return mixed
 
 
+def introduce(entry: Entry, pools: Optional[CategoryPools], rng=random, used: Optional[Counter] = None) -> tuple:
+    """Nové slovo: kartička a otázka, ktorá príde o chvíľu po nej, ako na slovo
+    z prvej priehradky. V sade bez možností na výber ostane len kartička (None)."""
+    card = build_item(entry, None)
+    question = build_item(replace(entry, box=1), pools, rng, used)
+    card["is_new"] = question["is_new"] = True
+    return card, question if question["exercise"] != CARD else None
+
+
+def weave_new(reviews: list, introduced: list, rng=random) -> list:
+    """Vloží nové slová medzi opakovanie: blok kartičiek, chvíľa opakovania, otázky.
+
+    Bez otázky v tom istom učení prešiel nový človek samé kartičky, skončil na
+    nule a slová uvidel až na druhý deň. Čo sa medzi bloky nezmestí, ide na
+    začiatok, aby sa nové slovo nevrátilo až po desiatich iných.
+    """
+    if not introduced:
+        return reviews
+    blocks = math.ceil(len(introduced) / NEW_BLOCK)
+    between = min(NEW_BLOCK, len(reviews) // blocks)
+    done = len(reviews) - between * blocks
+    items = reviews[:done]
+    for i in range(blocks):
+        block = introduced[len(introduced) * i // blocks:len(introduced) * (i + 1) // blocks]
+        items += [card for card, _ in block]
+        items += reviews[done:done + between]
+        done += between
+        questions = [question for _, question in block if question]
+        rng.shuffle(questions)
+        # Otázka na slovo z poslednej kartičky by hneď po nej nič nepreverila.
+        if not between and len(questions) > 1 and questions[0]["id"] == block[-1][0]["id"]:
+            questions.append(questions.pop(0))
+        items += questions
+    return items
+
+
 def build_session(
     db: Session, user: User, category_id: Optional[int] = None, extra: bool = False, rng=random
 ) -> list:
-    """Hotové úlohy na jedno učenie, v premiešanom poradí a čo najpestrejšie:
-    slová bývajú na rovnakej priehradke, samé rovnaké úlohy by unudili.
+    """Hotové úlohy na jedno učenie. Opakovanie je premiešané a čo najpestrejšie:
+    slová bývajú na rovnakej priehradke, samé rovnaké úlohy by unudili. Nové slová
+    idú v poradí, v akom stoja v sade, a každé má kartičku aj otázku.
 
     Sada otvorená zo stránky sady sa dá učiť vždy: keď v nej nič nie je na rade,
     prejde sa do učenia navyše. Obrazovka Dnes tak nerobí — tam prázdna dávka
     znamená „na dnes hotovo".
     """
     scope = category_scope(db, user, category_id) if category_id else user_scope(db, user)
-    entries = select_entries(db, user, scope, extra=extra, min_new=NEW_PER_SESSION)
+    entries = select_entries(db, user, scope, extra=extra)
     if not entries and category_id:
         entries = select_entries(db, user, scope, extra=True)
     pools = load_pools(db, {e.word.category_id for e in entries})
+    known = [e for e in entries if e.box > 0]
     # Druhá priehradka má najširší výber, preto ide posledná a vyrovná zvyšok.
-    rng.shuffle(entries)
-    entries.sort(key=lambda e: e.box == 2)
+    rng.shuffle(known)
+    known.sort(key=lambda e: e.box == 2)
     used: Counter = Counter()
-    items = [build_item(e, pools.get(e.word.category_id), rng, used) for e in entries]
-    return mix_exercises(items, rng)
+    reviews = [build_item(e, pools.get(e.word.category_id), rng, used) for e in known]
+    introduced = [
+        introduce(e, pools.get(e.word.category_id), rng, used) for e in entries if e.box <= 0
+    ]
+    return weave_new(mix_exercises(reviews, rng), introduced, rng)
 
 
 def _unknown_entries(db: Session, user: User, scope: Scope, size: int, rng) -> list:

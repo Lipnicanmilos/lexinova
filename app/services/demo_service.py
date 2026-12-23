@@ -24,16 +24,17 @@ from sqlalchemy.orm import Session
 
 from app.models.demo_generation import DemoGeneration
 from app.models.word import Word, clean_example
-from app.services.learning import CARD, Entry, build_item, pools_from_pairs
+from app.services.learning import CARD, Entry, build_item, pools_from_pairs, weave_new
 from app.utils import utcnow
 
 # Koľko slovíčok ukážka vygeneruje. Päť stačí na predvedenie a je to zlomok
 # ceny bežného generovania (25 slov).
 DEMO_WORD_COUNT = 5
 
-# Priehradky slov, ktoré sa po kartičkách vrátia ako otázka: výber významu,
-# doplnenie do vety a počúvanie alebo ďalšia veta, rovnako ako v appke.
-DEMO_QUESTION_BOXES = (1, 2, 3)
+# Priehradky, podľa ktorých sa vyberie otázka na každé z piatich slov: výber
+# významu, doplnenie do vety a počúvanie alebo veta. V appke je otázka na nové
+# slovo vždy z prvej priehradky, ukážka má ukázať aj to, čo príde neskôr.
+DEMO_QUESTION_BOXES = (1, 2, 3, 1, 2)
 
 # Strop skutočných AI volaní za deň naprieč všetkými návštevníkmi.
 # Env premenná, nech sa dá stiahnuť bez deploya kódu.
@@ -271,8 +272,8 @@ def fallback_set(db: Session, language_from: str, language_to: str) -> dict:
 def build_lesson(demo_set: dict, rng=random) -> list:
     """Úlohy ukážky, zložené tým istým kódom ako učenie v appke.
 
-    Každé slovo sa najprv ukáže na kartičke a prvé tri sa potom vrátia ako
-    otázka. V appke sa to deje po dňoch, ukážka to stiahne do jednej minúty.
+    Každé slovo sa ukáže na kartičke a o chvíľu sa vráti ako otázka, rovnako
+    ako nové slovo na `/ucenie`.
     Starší záznam v cache nemá vety, takže namiesto dopĺňania dostane výber.
     """
     language_from, language_to = demo_set["language_from"], demo_set["language_to"]
@@ -288,14 +289,15 @@ def build_lesson(demo_set: dict, rng=random) -> list:
     rng.shuffle(words)
     pools = pools_from_pairs([(w.original_word, w.translation) for w in words])
 
-    cards = [build_item(Entry(word, 0, None, None), None) for word in words]
-    questions = [
-        build_item(Entry(word, box, None, None), pools, rng)
-        for word, box in zip(words, DEMO_QUESTION_BOXES)
-    ]
-    # Sada s jediným slovom nemá z čoho skladať možnosti a otázka by bola len
-    # tá istá kartička druhýkrát.
-    return cards + [item for item in questions if item["exercise"] != CARD]
+    introduced = []
+    for word, box in zip(words, DEMO_QUESTION_BOXES):
+        card = build_item(Entry(word, 0, None, None), None)
+        question = build_item(Entry(word, box, None, None), pools, rng)
+        card["is_new"] = question["is_new"] = True
+        # Sada s jediným slovom nemá z čoho skladať možnosti a otázka by bola len
+        # tá istá kartička druhýkrát.
+        introduced.append((card, question if question["exercise"] != CARD else None))
+    return weave_new([], introduced, rng)
 
 
 def normalize_words(raw_words: list) -> list:

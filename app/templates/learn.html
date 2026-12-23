@@ -39,9 +39,11 @@
 
     <p class="learn-state" id="loadingView" data-en="Getting your words ready…" data-sk="Pripravujem slová…">Pripravujem slová…</p>
 
-    <!-- Kartička: nové slovo a slová, ku ktorým sa nedá zložiť otázka. -->
+    <!-- Kartička: nové slovo a slová, ku ktorým sa nedá zložiť otázka. Nové slovo
+         má namiesto hodnotenia „Už viem" a „Ďalej", otázka naň príde o chvíľu. -->
     <section class="learn-view" id="cardView" hidden>
         <div class="flashcard learn-card" id="flashcard" role="button" tabindex="0">
+            <span class="learn-tag" id="cardTag" hidden></span>
             <div class="learn-word" id="cardWord"></div>
             <button type="button" class="learn-speak" id="cardSpeak"
                     data-en-label="Play the word" data-sk-label="Prehrať slovo" aria-label="Prehrať slovo">
@@ -58,10 +60,15 @@
             <button type="button" class="app-btn outline lg" id="btnDont" data-en="Don't know" data-sk="Neviem">Neviem</button>
             <button type="button" class="app-btn primary lg" id="btnKnow" data-en="Know" data-sk="Viem">Viem</button>
         </div>
+        <div class="learn-answers" id="cardNewAnswers" hidden>
+            <button type="button" class="app-btn outline lg" id="btnAlready" data-en="I know it" data-sk="Už viem">Už viem</button>
+            <button type="button" class="app-btn primary lg" id="btnGotIt" data-en="Next" data-sk="Ďalej">Ďalej</button>
+        </div>
     </section>
 
     <!-- Otázka: význam slova, doplnenie do vety alebo počúvanie. -->
     <section class="learn-view" id="questionView" hidden>
+        <span class="learn-tag" id="questionTag" hidden data-en="Once more" data-sk="Ešte raz">Ešte raz</span>
         <p class="learn-ask" id="questionAsk"></p>
         <button type="button" class="learn-play" id="questionPlay">
             <i class="fa-solid fa-volume-high"></i>
@@ -82,8 +89,8 @@
         <div class="learn-ring" id="doneRing" aria-hidden="true"><span id="doneRingValue"></span></div>
         <h1 id="doneTitle">Hotovo</h1>
         <p class="learn-score" id="doneScore"></p>
-        <p class="learn-explain" data-en="What you knew comes back in a few days. What you didn't comes back tomorrow. You don't have to pick anything."
-           data-sk="Čo si vedel, vráti sa až o pár dní. Čo nie, príde znova zajtra. Nemusíš nič vyberať.">Čo si vedel, vráti sa až o pár dní. Čo nie, príde znova zajtra. Nemusíš nič vyberať.</p>
+        <p class="learn-explain" id="doneExplain" data-en="What you knew comes back in a few days. New words and mistakes come back tomorrow. You don't have to pick anything."
+           data-sk="Čo si vedel, vráti sa až o pár dní. Nové slová a chyby prídu znova zajtra. Nemusíš nič vyberať.">Čo si vedel, vráti sa až o pár dní. Nové slová a chyby prídu znova zajtra. Nemusíš nič vyberať.</p>
         <p class="learn-wrong-title" id="doneWrongTitle"></p>
         <ul class="learn-wrong" id="doneWrong" hidden></ul>
         <a class="app-btn primary lg block" id="doneBack" href="/dashboard"></a>

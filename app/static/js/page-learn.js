@@ -13,7 +13,11 @@ const T = {
         score: (right, total) => `${right} z ${total} správne`,
         praise: ['Správne!', 'Výborne!', 'Presne tak!', 'Super!'], notYet: 'Nevadí, príde znova.',
         doneGreat: 'Výborne!', doneGood: 'Dobrá práca', doneOk: 'Hotovo',
-        wrongTitle: 'Zopakuješ zajtra', allRight: 'Všetko správne. Tieto slová sa vrátia až o pár dní.',
+        newWord: 'Nové slovo', again: 'Ešte raz',
+        newWords: n => n === 1 ? '1 nové slovo' : n < 5 ? `${n} nové slová` : `${n} nových slov`,
+        practised: n => `Precvičené slová: ${n}`,
+        newExplain: 'Zajtra prídu znova, aby ti ostali v hlave. Nemusíš nič vyberať.',
+        tomorrowTitle: 'Zopakuješ zajtra', allRight: 'Všetko správne. Tieto slová sa vrátia až o pár dní.',
         backSet: 'Späť na sadu', backToday: 'Späť na Dnes',
         emptyTitle: 'Na dnes hotovo', emptyText: 'Ďalšie slová prídu zajtra.',
         emptySetTitle: 'Zatiaľ tu nie je čo sa učiť', emptySetText: 'Pridaj do sady prvé slová.',
@@ -26,7 +30,11 @@ const T = {
         score: (right, total) => `${right} of ${total} correct`,
         praise: ['Correct!', 'Great!', 'Exactly!', 'Nice!'], notYet: 'No worries, it will come back.',
         doneGreat: 'Great job!', doneGood: 'Well done', doneOk: 'Done',
-        wrongTitle: 'Coming back tomorrow', allRight: 'All correct. These words come back in a few days.',
+        newWord: 'New word', again: 'Once more',
+        newWords: n => n === 1 ? '1 new word' : `${n} new words`,
+        practised: n => `Words practised: ${n}`,
+        newExplain: 'They come back tomorrow so they stick. You don\'t have to pick anything.',
+        tomorrowTitle: 'Coming back tomorrow', allRight: 'All correct. These words come back in a few days.',
         backSet: 'Back to the set', backToday: 'Back to Today',
         emptyTitle: 'Done for today', emptyText: 'More words will come tomorrow.',
         emptySetTitle: 'Nothing to learn here yet', emptySetText: 'Add the first words to this set.',
@@ -39,7 +47,8 @@ function t(key) { return T[currentLang === 'en' ? 'en' : 'sk'][key]; }
 
 let items = [];
 let idx = 0;
-let answers = [];        // { word_id, is_correct }
+let answers = [];        // { word_id, is_correct }, každé slovo raz
+const awaiting = new Set();  // nové slová z kartičky, na ktoré ešte neprišla otázka
 let pendingFrom = 0;     // prvá ešte neodoslaná odpoveď (poistka proti dvojitému zápisu)
 let rightCount = 0;
 let wrongItems = [];
@@ -101,8 +110,21 @@ function showItem() {
     else showQuestion(items[idx]);
 }
 
+/* Chyba sa ešte raz vráti na konci, s možnosťami v inom poradí. Do výsledku sa
+   ráta prvá odpoveď, druhá je už len na zapamätanie. */
+function retryOf(item) {
+    return { ...item, retry: true, options: [...(item.options || [])].sort(() => Math.random() - .5) };
+}
+
+/* Otázka na nové slovo, ktoré je práve na kartičke; -1, keď v sade nemá z čoho byť. */
+function questionIndex(item) {
+    return item.is_new ? items.findIndex((other, i) => i > idx && other.id === item.id) : -1;
+}
+
 /* ── KARTIČKA ── */
 function showCard(item) {
+    $('cardTag').textContent = t(item.retry ? 'again' : 'newWord');
+    $('cardTag').hidden = !item.retry && !item.is_new;
     LexiSpeech.showWord($('cardWord'), item.original_word, item.language_from);
     $('cardWord').classList.toggle('long', longestWordLength(item.original_word) >= 14);
     $('cardTranslation').textContent = item.translation;
@@ -112,6 +134,7 @@ function showCard(item) {
     $('cardBack').hidden = true;
     $('cardHint').hidden = false;
     $('cardAnswers').hidden = true;
+    $('cardNewAnswers').hidden = true;
     $('cardSpeak').hidden = !LexiSpeech.available;
     $('flashcard').classList.remove('flipped');
     // Kartička sa sama nečíta: zvuk pustí až tlačidlo s reproduktorom.
@@ -123,7 +146,10 @@ function revealCard() {
     revealed = true;
     $('cardBack').hidden = false;
     $('cardHint').hidden = true;
-    $('cardAnswers').hidden = false;
+    // Nové slovo sa nehodnotí na kartičke, opýta sa naň otázka o chvíľu.
+    const asksLater = questionIndex(items[idx]) >= 0;
+    $('cardAnswers').hidden = asksLater;
+    $('cardNewAnswers').hidden = !asksLater;
     $('flashcard').classList.add('flipped');
 }
 
@@ -136,6 +162,7 @@ function showQuestion(item) {
     const recall = item.exercise === 'listen' && !listen;
     const cloze = item.exercise === 'cloze';
 
+    $('questionTag').hidden = !item.retry;
     $('questionAsk').textContent = t(cloze ? 'askCloze' : listen ? 'askListen' : recall ? 'askRecall' : 'askChoice');
     $('questionPlay').hidden = !listen;
     $('btnCantListen').hidden = !listen;
@@ -228,9 +255,14 @@ function buzz(correct) {
 
 /* ── ODPOVEDE ── */
 function recordAnswer(item, correct) {
+    if (item.retry) return;
+    awaiting.delete(item.id);
     answers.push({ word_id: item.id, is_correct: correct });
     if (correct) rightCount++;
-    else wrongItems.push(item);
+    else {
+        wrongItems.push(item);
+        items.push(retryOf(item));
+    }
 }
 
 function nextItem() {
@@ -247,10 +279,33 @@ function answerCard(correct) {
     nextItem();
 }
 
-async function submitResults() {
-    if (answers.length === pendingFrom) return;
-    const payload = answers.slice(pendingFrom);
+/* Nové slovo: „Už viem" otázku naň vyhodí, „Ďalej" ju nechá prísť o chvíľu. */
+function answerNewCard(known) {
+    const item = items[idx];
+    const question = item ? questionIndex(item) : -1;
+    if (!revealed || answered || question < 0) return;
+    answered = true;
+    if (known) {
+        items.splice(question, 1);
+        recordAnswer(item, true);
+    } else awaiting.add(item.id);
+    window.throwCard?.(true);
+    nextItem();
+}
+
+/* Čo ešte server nemá. Nové slovo, na ktoré otázka už nestihla prísť, sa zapíše
+   ako Neviem, takže príde zajtra. */
+function takeUnsent() {
+    const unsent = answers.slice(pendingFrom)
+        .concat([...awaiting].map(id => ({ word_id: id, is_correct: false })));
     pendingFrom = answers.length;
+    awaiting.clear();
+    return unsent;
+}
+
+async function submitResults() {
+    const payload = takeUnsent();
+    if (!payload.length) return;
     try {
         if (!navigator.onLine) throw new Error('offline');
         const res = await fetch('/api/v1/words/test/submit', {
@@ -271,20 +326,31 @@ function finish() {
     $('learnFill').style.width = '100%';
     const total = answers.length;
     const ratio = total ? rightCount / total : 0;
-    $('doneTitle').textContent = ratio >= .8 ? t('doneGreat') : ratio >= .5 ? t('doneGood') : t('doneOk');
-    $('doneRing').style.setProperty('--p', Math.round(ratio * 100));
-    $('doneRingValue').textContent = `${Math.round(ratio * 100)} %`;
-    $('doneScore').textContent = t('score')(rightCount, total);
-    $('doneWrongTitle').textContent = wrongItems.length ? t('wrongTitle') : t('allRight');
-    $('doneWrongTitle').classList.toggle('all-right', !wrongItems.length);
-    $('doneWrong').replaceChildren(...wrongItems.map(item => {
+    const fresh = items.filter(item => item.is_new && item.exercise === 'card' && !item.retry);
+    const onlyNew = fresh.length === total;
+    // Prvé učenie končilo na „0 %". Pri samých nových slovách (a keď nevyšlo nič)
+    // kruh ukáže, koľko slov má človek za sebou, nie koľko percent.
+    const asCount = onlyNew || !rightCount;
+    const percent = Math.round(ratio * 100);
+    $('doneTitle').textContent = ratio >= .8 ? t('doneGreat') : ratio >= .5 || onlyNew ? t('doneGood') : t('doneOk');
+    $('doneRing').style.setProperty('--p', asCount ? 100 : percent);
+    $('doneRingValue').textContent = asCount ? total : `${percent} %`;
+    $('doneScore').textContent = onlyNew ? t('newWords')(total)
+        : [asCount ? t('practised')(total) : t('score')(rightCount, total),
+           fresh.length ? t('newWords')(fresh.length) : ''].filter(Boolean).join(' · ');
+    if (onlyNew) $('doneExplain').textContent = t('newExplain');
+    // Zajtra príde všetko nové, aj to, čo vyšlo, a k tomu chyby z opakovania.
+    const tomorrow = [...fresh, ...wrongItems.filter(item => !item.is_new)];
+    $('doneWrongTitle').textContent = tomorrow.length ? t('tomorrowTitle') : t('allRight');
+    $('doneWrongTitle').classList.toggle('all-right', !tomorrow.length);
+    $('doneWrong').replaceChildren(...tomorrow.map(item => {
         const li = document.createElement('li');
         const word = document.createElement('b');
         word.textContent = item.original_word;
         li.append(word, document.createTextNode(` — ${item.translation}`));
         return li;
     }));
-    $('doneWrong').hidden = !wrongItems.length;
+    $('doneWrong').hidden = !tomorrow.length;
     $('doneBack').textContent = CATEGORY ? t('backSet') : t('backToday');
     $('doneBack').href = BACK_URL;
     showView('doneView');
@@ -324,9 +390,8 @@ window.addEventListener('popstate', () => {
 /* Zavretá karta, prepnutie appky na telefóne: doteraz nezapísané
    odpovede pošle beacon, ten prežije zánik stránky. */
 window.addEventListener('pagehide', () => {
-    if (answers.length === pendingFrom) return;
-    const payload = answers.slice(pendingFrom);
-    pendingFrom = answers.length;
+    const payload = takeUnsent();
+    if (!payload.length) return;
     try {
         navigator.sendBeacon('/api/v1/words/test/submit',
             new Blob([JSON.stringify(payload)], { type: 'application/json' }));
@@ -343,6 +408,8 @@ $('cardSpeak').addEventListener('click', e => {
 });
 $('btnKnow').addEventListener('click', () => answerCard(true));
 $('btnDont').addEventListener('click', () => answerCard(false));
+$('btnAlready').addEventListener('click', () => answerNewCard(true));
+$('btnGotIt').addEventListener('click', () => answerNewCard(false));
 $('btnNext').addEventListener('click', nextItem);
 $('questionPlay').addEventListener('click', () => speak(items[idx].original_word, items[idx]));
 $('btnCantListen').addEventListener('click', cantListen);
@@ -351,9 +418,16 @@ document.addEventListener('keydown', e => {
     const item = items[idx];
     if (!item || isLeaveModalOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (item.exercise === 'card') {
-        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); revealCard(); }
-        else if (e.key === '1') answerCard(false);
-        else if (e.key === '2') answerCard(true);
+        const asksLater = questionIndex(item) >= 0;
+        if (e.key === ' ' || e.key === 'Enter') {
+            if (e.target.closest?.('.learn-answers')) return;  // zaostrené tlačidlo rieši prehliadač
+            e.preventDefault();
+            if (!revealed) revealCard();
+            else if (asksLater) answerNewCard(false);
+        }
+        // 1 je ľavé tlačidlo, 2 pravé.
+        else if (e.key === '1') asksLater ? answerNewCard(true) : answerCard(false);
+        else if (e.key === '2') asksLater ? answerNewCard(false) : answerCard(true);
         return;
     }
     if (/^[1-9]$/.test(e.key)) chooseOption(Number(e.key) - 1);
