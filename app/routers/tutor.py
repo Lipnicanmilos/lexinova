@@ -6,6 +6,7 @@
 - `POST /api/v1/tutor/sessions/{id}/messages/stream` — to isté po vetách (SSE), nech Lexi začne hovoriť skôr
 - `POST /api/v1/tutor/sessions/{id}/end`      — zhrnutie relácie do pamäte + nové slovíčka do sady
 - `POST /api/v1/tutor/transcribe`             — nahrávka reči → text a rozpoznaný jazyk (Whisper)
+- `POST /api/v1/tutor/speak`                  — veta → MP3 ľudským hlasom (Google), ak je zapnutý
 - `DELETE /api/v1/tutor/memory`               — zabudni všetko (profil, relácie, spomienky)
 
 Relácia môže bežať nad vlastnou sadou (`category_id` pri štarte): vybrané
@@ -25,7 +26,7 @@ from datetime import datetime, time
 from typing import List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import or_
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
@@ -40,10 +41,12 @@ from app.schemas.tutor import (
     TutorEndResponse,
     TutorMessageRequest,
     TutorMessageResponse,
+    TutorSpeakRequest,
     TutorStartRequest,
     TutorStartResponse,
 )
 from app.services import tutor_service as svc
+from app.services import voice_service
 from app.services.ai_category_service import GeminiRateLimited
 from app.services.runtime import ADMIN_EMAILS, limiter, logger
 from app.services.session_auth import get_authenticated_user
@@ -327,6 +330,8 @@ async def tutor_state(request: Request, set: Optional[int] = None, db: Session =
         },
         "set": _set_info(db, user_id, set) if set else None,
         "messages_left_today": max(0, daily_message_limit() - used),
+        # Ľudský hlas; bez neho číta odpovede hlas prehliadača.
+        "voice": voice_service.is_enabled(),
     }
 
 
@@ -633,6 +638,26 @@ async def transcribe(request: Request, db: Session = Depends(get_db)):
         logger.exception("Tutor: transcription failed")
         raise HTTPException(status_code=502, detail="Reč sa nepodarilo prepísať. Skús to prosím znova.")
     return {"text": result["text"][: svc.TUTOR_MESSAGE_MAX_LENGTH], "language": result["language"]}
+
+
+@router.post("/speak")
+@limiter.limit("300/hour")
+async def speak(payload: TutorSpeakRequest, request: Request, db: Session = Depends(get_db)):
+    """Veta → MP3. 503 = ľudský hlas nie je k dispozícii (vypnutý alebo mesačný
+    strop) a klient má čítať hlasom prehliadača. Zvuk ani text neukladáme."""
+    user = get_authenticated_user(request, db)
+    _require_access(user)
+    text = " ".join(payload.text.split())
+    if not text:
+        raise HTTPException(status_code=400, detail="Text je prázdny.")
+    try:
+        audio = await voice_service.speak(db, text, payload.language.split("-")[0].lower(), payload.rate)
+    except voice_service.VoiceUnavailable:
+        raise HTTPException(status_code=503, detail="Ľudský hlas teraz nie je k dispozícii.")
+    except Exception:
+        logger.exception("Tutor: voice failed")
+        raise HTTPException(status_code=502, detail="Hlas sa nepodarilo pripraviť.")
+    return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
 def delete_tutor_data(db: Session, user_id: int) -> None:

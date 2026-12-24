@@ -1057,3 +1057,121 @@ def test_gemini_stream_parses_sse_and_tries_the_next_model(monkeypatch):
 
     assert asyncio.run(_collect()) == ["Ahoj, ", "Miloš."]
     assert len(urls) == 3 and "gemini-3.5-flash-lite:streamGenerateContent?alt=sse" in urls[0]
+
+
+# ── ľudský hlas ────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def voice(monkeypatch, db_factory):
+    """Zapnutý hlas s podstrčeným Google; vráti zoznam toho, čo sa čítalo."""
+    from app.models.tutor import VoiceUsage
+    from app.services import voice_service
+    spoken = []
+
+    async def _synthesize(text, language, rate):
+        spoken.append((text, language, rate))
+        return b"mp3"
+
+    monkeypatch.setenv("LEXI_VOICE", "chirp")
+    monkeypatch.setattr(voice_service, "_synthesize", _synthesize)
+    monkeypatch.setattr(voice_service, "_exhausted_month", None)
+    yield spoken
+    db = db_factory()
+    try:
+        db.query(VoiceUsage).delete()
+        db.commit()
+    finally:
+        db.close()
+
+
+def _speak(client, text="Hello there.", language="en-US", **extra):
+    return client.post("/api/v1/tutor/speak", json={"text": text, "language": language, **extra})
+
+
+def test_voice_is_off_without_the_setting(client, db_factory, ai, monkeypatch):
+    monkeypatch.delenv("LEXI_VOICE", raising=False)
+    _register_and_login(client, "voice-off@example.com", db_factory=db_factory)
+    assert client.get("/api/v1/tutor/state").json()["voice"] is False
+    assert _speak(client).status_code == 503
+
+
+def test_voice_returns_audio_and_counts_characters(client, db_factory, ai, voice):
+    from app.models.tutor import VoiceUsage
+    _register_and_login(client, "voice-on@example.com", db_factory=db_factory)
+    assert client.get("/api/v1/tutor/state").json()["voice"] is True
+
+    res = _speak(client, "Hello there.", rate=0.87)
+    assert res.status_code == 200 and res.content == b"mp3"
+    assert res.headers["content-type"] == "audio/mpeg"
+    assert _speak(client, "Ahoj!", "sk-SK").status_code == 200
+    assert voice == [("Hello there.", "en", 0.87), ("Ahoj!", "sk", 1.0)]
+
+    db = db_factory()
+    try:
+        assert db.query(VoiceUsage).one().characters == len("Hello there.") + len("Ahoj!")
+    finally:
+        db.close()
+
+
+def test_voice_stops_at_the_monthly_limit(client, db_factory, ai, voice, monkeypatch):
+    monkeypatch.setenv("VOICE_MONTHLY_CHARS", "15")
+    _register_and_login(client, "voice-cap@example.com", db_factory=db_factory)
+    assert _speak(client, "Hello there.").status_code == 200
+    assert _speak(client, "Hello there.").status_code == 503
+    # Po strope sa už Google nevolá vôbec a stránka o ľudskom hlase nevie.
+    count = len(voice)
+    assert _speak(client, "Hi").status_code == 503 and len(voice) == count
+    assert client.get("/api/v1/tutor/state").json()["voice"] is False
+
+
+def test_voice_is_only_for_those_who_have_lexi(client, db_factory, ai, voice):
+    _register_and_login(client, "voice-free@example.com", plus=False, db_factory=db_factory)
+    assert _speak(client).status_code == 403
+    client.post("/api/v1/logout")
+    assert _speak(client).status_code == 401
+    assert voice == []
+
+
+def test_voice_rejects_long_text_and_unknown_language(client, db_factory, ai, voice):
+    _register_and_login(client, "voice-bad@example.com", db_factory=db_factory)
+    assert _speak(client, "x" * 401).status_code == 422
+    assert _speak(client, "Hej", "ja-JP").status_code == 503
+    assert voice == []
+
+
+def test_voice_failure_is_502(client, db_factory, ai, voice, monkeypatch):
+    from app.services import voice_service
+
+    async def _boom(*args):
+        raise RuntimeError("Google TTS 403")
+
+    monkeypatch.setattr(voice_service, "_synthesize", _boom)
+    _register_and_login(client, "voice-fail@example.com", db_factory=db_factory)
+    assert _speak(client).status_code == 502
+
+
+def test_google_request_uses_service_account_and_cached_token(monkeypatch):
+    import base64
+    import httpx
+    from app.services import voice_service
+    requests = []
+
+    def _handler(request):
+        requests.append(request)
+        if request.url.host == "metadata.google.internal":
+            assert request.headers["Metadata-Flavor"] == "Google"
+            return httpx.Response(200, json={"access_token": "tok", "expires_in": 3600})
+        return httpx.Response(200, json={"audioContent": base64.b64encode(b"zvuk").decode()})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(voice_service.httpx, "AsyncClient",
+                        lambda **kw: real(transport=httpx.MockTransport(_handler), **kw))
+    monkeypatch.setattr(voice_service, "_token", {"value": "", "expires": 0.0})
+    for family, name in (("chirp", "sk-SK-Chirp3-HD-Leda"), ("neural2", "sk-SK-Wavenet-B")):
+        monkeypatch.setenv("LEXI_VOICE", family)
+        assert asyncio.run(voice_service._synthesize("Ahoj", "sk", 0.9)) == b"zvuk"
+        body = json.loads(requests[-1].content)
+        assert body["voice"] == {"languageCode": "sk-SK", "name": name}
+        assert body["audioConfig"] == {"audioEncoding": "MP3", "speakingRate": 0.9}
+        assert requests[-1].headers["Authorization"] == "Bearer tok"
+    assert len(requests) == 3   # token raz, zvuk dvakrát

@@ -177,6 +177,10 @@ GEMINI_API_KEY=AIzaSy...          # Google Gemini — zadarmo cez AI Studio, pre
 GROQ_API_KEY=gsk_...              # Groq — zadarmo, automatická záloha
 ANTHROPIC_API_KEY=sk-ant-...      # Claude — platený API kredit (predplatné Pro ho nepokrýva); len na vyžiadanie
 
+# Ľudský hlas Lexi (voliteľné) — Google Cloud Text-to-Speech cez servisný účet Cloud Runu
+# LEXI_VOICE=chirp                # chirp (Chirp 3 HD) alebo neural2; prázdne = hlas prehliadača
+# VOICE_MONTHLY_CHARS=900000      # mesačný strop znakov, potom sa číta hlasom prehliadača
+
 # YouTube (voliteľné) — bez neho sa NEVYNUCUJE 20-min strop dĺžky videa
 YOUTUBE_API_KEY=AIzaSy...         # YouTube Data API v3; jediný zdroj dĺžky videa
 
@@ -394,6 +398,7 @@ Kód je písaný tak, aby **prežil deploy pred migráciou**: zápis aj čítani
 | `2026-08-18_test_sessions_kind.sql` | rozlíšenie testu od opakovania (`kind`) |
 | `2026-10-04_word_examples.sql` | príkladová veta a jej preklad pri slovíčku (**spustiť pred nasadením**) |
 | `2026-10-28_tutor_memory.sql` | AI tútor: zapne **pgvector**, tabuľky `tutor_profiles`, `tutor_sessions`, `tutor_messages`, `tutor_memories` (`vector(768)` + HNSW index). Bez nej je vypnutý len `/tutor` |
+| `2026-12-24_voice_usage.sql` | mesačný počet znakov ľudského hlasu Lexi (**spustiť pred zapnutím `LEXI_VOICE`**) |
 
 ---
 
@@ -549,6 +554,7 @@ LexiNova/
 - `POST /api/v1/tutor/sessions/{id}/messages` — `{"text": "..."}` → `{reply, correction, messages_left, messages_left_today}`. Históriu drží server; obe správy sa uložia až po úspešnej odpovedi
 - `POST /api/v1/tutor/sessions/{id}/messages/stream` — to isté po vetách (SSE): `correction`, `sentence`, nakoniec `done` alebo `error`; používa ho stránka Lexi, aby začala hovoriť skôr
 - `POST /api/v1/tutor/sessions/{id}/end` — zhrnutie do pamäte: súhrn + nové fakty ako spomienky s vektorom, prepis faktov/chýb/úrovne v profile, nové slovíčka do sady „AI tútor" → `{summary, words_added, level}`
+- `POST /api/v1/tutor/speak` — `{text, language, rate}` → MP3 ľudským hlasom; 503 = vypnutý alebo minutý mesačný strop, číta prehliadač
 - `DELETE /api/v1/tutor/memory` — zabudni všetko (sada so slovíčkami ostáva)
 
 > **Hlas:** prehliadač nahráva (MediaRecorder) a ticho po vete rozpozná sám (hlasitosť z `AnalyserNode` oproti hluku miestnosti); nahrávka ide na `POST /api/v1/tutor/transcribe` (telo = zvuk, `Content-Type: audio/webm|ogg|mp4`, max 3 MB) → **Groq Whisper** (`whisper-large-v3-turbo`, záloha Gemini) vráti `{text, language}` — jazyk rozpozná sám, takže sa dá hovoriť po anglicky aj po slovensky. Funguje aj vo Firefoxe. „Plynulý rozhovor" nechá mikrofón zapnutý, po odpovedi sa znova počúva a hlasná reč počas Lexi ju preruší. Nahrávka sa neukladá.

@@ -3,6 +3,7 @@ from typing import Optional
 from pydantic import BaseModel, Field, field_validator
 
 from app.services.tutor_service import TUTOR_LANGUAGES, TUTOR_LEVELS, TUTOR_MESSAGE_MAX_LENGTH
+from app.services.voice_service import VOICE_TEXT_MAX_LENGTH
 
 
 class TutorStartRequest(BaseModel):
@@ -50,6 +51,12 @@ class TutorMessageResponse(BaseModel):
     help: Optional[str] = None
     messages_left: int
     messages_left_today: int
+
+
+class TutorSpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=VOICE_TEXT_MAX_LENGTH)
+    language: str = Field(min_length=2, max_length=10)
+    rate: float = Field(default=1.0, ge=0.5, le=1.5)
 
 
 class TutorEndResponse(BaseModel):

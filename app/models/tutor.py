@@ -118,5 +118,13 @@ class TutorMemory(Base):
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
 
+class VoiceUsage(Base):
+    """Znaky prečítané ľudským hlasom za mesiac („2026-12") — stráži mesačný strop."""
+    __tablename__ = "voice_usage"
+
+    month = Column(String(7), primary_key=True)
+    characters = Column(Integer, nullable=False, default=0)
+
+
 Index("ix_tutor_messages_session_created", TutorMessage.session_id, TutorMessage.created_at)
 Index("ix_tutor_memories_user_created", TutorMemory.user_id, TutorMemory.created_at)

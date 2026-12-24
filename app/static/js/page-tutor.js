@@ -11,7 +11,8 @@
    „Plynulý rozhovor" nechá mikrofón zapnutý: po odpovedi Lexi sa znova počúva
    a keď začneš hovoriť počas jej reči, Lexi stíchne (skočenie do reči).
 
-   Hlas von: LexiSpeech (syntéza reči prehliadača). Odpoveď číta hlas jazyka,
+   Hlas von: LexiVoice (ľudský hlas zo servera, ak je zapnutý), inak LexiSpeech
+   (syntéza reči prehliadača). Odpoveď číta hlas jazyka,
    ktorý sa učíš; pomoc po slovensky („ⓘ …") slovenský hlas, ak ho zariadenie má.
 
    Avatar má štyri stavy (data-state): idle, listening, thinking, speaking
@@ -335,12 +336,25 @@
     // Začiatočník potrebuje pomalšiu reč; od B2 hovorí Lexi bežným tempom.
     var RATE_BY_LEVEL = { A1: 0.8, A2: 0.87, B1: 0.94 };
 
+    function nativeLocale() { return LexiSpeech.toLocale(state.languageTo, 'sk-SK'); }
+
+    function hush() {
+        if (window.LexiSpeech) LexiSpeech.cancel();
+        LexiVoice.stop();
+    }
+
+    /* Pery podľa skutočnej hlasitosti (pri hlase prehliadača sa odhadujú zo slov). */
+    function onVoiceLevel(level) {
+        avatar.setAttribute('data-lipsync', '');
+        avatar.setAttribute('data-mouth', level < 0.015 ? 'rest' : level < 0.05 ? 'e' : level < 0.11 ? 'o' : 'a');
+    }
+
     /* Reč, do ktorej sa vety pridávajú postupne, ako ich server posiela. `end`
        prečíta pomoc po slovensky (iným hlasom) a vráti promise, ktorý dobehne po
        poslednej vete. Ak reč prerušíš (skočíš do nej), `speechTurn` sa zmení
        a zvyšok sa už neprečíta. */
     function openSpeech() {
-        LexiSpeech.cancel();
+        hush();
         resetLip();
         var turn = ++state.speechTurn;
         var chain = Promise.resolve();
@@ -348,9 +362,16 @@
         var rate = RATE_BY_LEVEL[state.level] || 1;
         function queue(text, locale, speed) {
             LexiSpeech.chunks(text).forEach(function (part) {
-                chain = chain.then(function () {
+                // Ľudský hlas sa sťahuje hneď, kým ešte znejú predošlé vety.
+                var human = LexiVoice.prepare(part, locale, speed);
+                chain = chain.then(function () { return human; }).then(function (audio) {
                     if (turn !== state.speechTurn) return;
                     resetLip();
+                    return audio ? LexiVoice.play(audio, reduceMotion ? null : onVoiceLevel) : false;
+                }).then(function (played) {
+                    if (played || turn !== state.speechTurn) return;
+                    // Slovenčina cudzím hlasom by bola nezrozumiteľná, radšej ticho.
+                    if (locale === nativeLocale() && !LexiSpeech.hasVoiceFor(locale)) return;
                     var onBoundary = reduceMotion ? null : function (event) { onWord(event, part); };
                     return LexiSpeech.speakAsync(part, locale, speed, onBoundary);
                 });
@@ -368,8 +389,7 @@
                 queue(text, LexiSpeech.toLocale(state.languageFrom, 'en-US'), rate);
             },
             end: function (help) {
-                var nativeLocale = LexiSpeech.toLocale(state.languageTo, 'sk-SK');
-                if (help && LexiSpeech.hasVoiceFor(nativeLocale)) queue(help, nativeLocale, 1);
+                if (help) queue(help, nativeLocale(), 1);
                 return chain.then(function () {
                     if (turn !== state.speechTurn) return;
                     resetLip();
@@ -463,7 +483,7 @@
                 clear();
                 if (!speech || speech.turn !== state.speechTurn) return;
                 state.speechTurn++;
-                LexiSpeech.cancel();
+                hush();
                 resetLip();
                 if (mic.phase === 'watch') mic.phase = 'paused';
             },
@@ -509,6 +529,7 @@
             audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         }).then(function (stream) {
             mic.stream = stream;
+            LexiVoice.setSession(true);
             var AudioCtx = window.AudioContext || window.webkitAudioContext;
             mic.ctx = new AudioCtx();
             var source = mic.ctx.createMediaStreamSource(stream);
@@ -539,6 +560,7 @@
         if (mic.ctx) { try { mic.ctx.close(); } catch (e) {} }
         mic.stream = mic.ctx = mic.analyser = mic.delayed = null;
         mic.phase = 'off';
+        LexiVoice.setSession(false);
         setMicButton(false);
     }
 
@@ -637,7 +659,7 @@
 
     function bargeIn() {
         state.speechTurn++;
-        if (window.LexiSpeech) LexiSpeech.cancel();
+        hush();
         resetLip();
         startRecording(true);
     }
@@ -669,7 +691,7 @@
         if (!canRecord) { showVoiceHint(t('noMic')); return; }
         if (state.busy || mic.finishing || !state.sessionId) return;
         if (mic.phase === 'armed' || mic.phase === 'speech') return;
-        if (window.LexiSpeech) LexiSpeech.cancel();
+        hush();
         state.speechTurn++;
         resetLip();
         setMood('neutral');
@@ -769,7 +791,7 @@
 
     function endLite() {
         state.speechTurn++;
-        if (window.LexiSpeech) LexiSpeech.cancel();
+        hush();
         resetLip();
         state.sessionId = null;
         state.liteToken = null;
@@ -864,7 +886,7 @@
         state.busy = true;
         closeMic();
         state.speechTurn++;
-        if (window.LexiSpeech) LexiSpeech.cancel();
+        hush();
         $('endBtn').disabled = true;
         setAvatar('thinking', t('saving'));
 
@@ -986,6 +1008,7 @@
             state.setId = body.set ? body.set.id : null;
             state.setName = body.set ? body.set.name : '';
             state.messagesLeftToday = body.messages_left_today;
+            LexiVoice.enable(body.voice);
             $('levelSelect').value = profile.level;
             $('languageSelect').value = profile.language_from;
 
@@ -1092,14 +1115,15 @@
         if (this.checked || !window.LexiSpeech) return;
         // Zvýšenie `speechTurn` zastaví aj ďalšie vety odpovede, nielen tú práve čítanú.
         state.speechTurn++;
-        LexiSpeech.cancel();
+        hush();
         resetLip();
         if (mic.phase === 'watch') {
             mic.phase = 'paused';
             // Kým odpoveď ešte prichádza, `listen` by nič nespravil.
             if (canGoOn()) { state.replying.then(function () { setTimeout(listen, 0); }); return; }
         }
-        if (mic.phase !== 'armed' && mic.phase !== 'speech' && !state.busy) setAvatar('idle', t('yourTurn'));
+        var talking = avatar.getAttribute('data-state') === 'speaking';
+        if (mic.phase !== 'armed' && mic.phase !== 'speech' && (talking || !state.busy)) setAvatar('idle', t('yourTurn'));
     });
 
     // Preferencie hlasu si pamätáme len v tomto prehliadači.
