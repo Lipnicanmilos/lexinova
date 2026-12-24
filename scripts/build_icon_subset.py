@@ -137,14 +137,14 @@ def main() -> int:
   font-family: 'LexiIcons';
   font-style: normal;
   font-weight: 900;
-  font-display: swap;
+  font-display: block;
   src: url('/static/fonts/icons-solid.woff2?v={solid_v}') format('woff2');
 }}
 @font-face {{
   font-family: 'LexiIconsRegular';
   font-style: normal;
   font-weight: 400;
-  font-display: swap;
+  font-display: block;
   src: url('/static/fonts/icons-regular.woff2?v={regular_v}') format('woff2');
 }}
 

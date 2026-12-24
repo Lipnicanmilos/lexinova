@@ -211,14 +211,14 @@
                 <span data-en="AI-powered vocabulary trainer" data-sk="Tréner slovíčok poháňaný AI">AI-powered vocabulary trainer</span>
             </span>
             <h1 class="reveal"><span data-en="Learn words while you scroll." data-sk="Uč sa slovíčka, kým scrolluješ.">Learn words while you scroll.</span> <span class="grad-text" data-en="Remembered forever." data-sk="Zapamätané navždy.">Remembered forever.</span></h1>
-            <p class="hero-sub reveal" data-en="Swipe through words like on Instagram and spend five minutes a day on what is due. AI builds the set from a topic, a photo of your textbook, or a YouTube video." data-sk="Listuj slovíčka ako na Instagrame a každý deň venuj päť minút tomu, čo je na rade. Sadu ti AI pripraví z témy, fotky učebnice alebo z YouTube.">Swipe through words like on Instagram and spend five minutes a day on what is due. AI builds the set from a topic, a photo of your textbook, or a YouTube video.</p>
+            <p class="hero-sub reveal" data-en="Swipe through words like on Instagram and spend five minutes a day on what is due. AI builds the set from a topic, a photo of your textbook or, with PLUS, a YouTube video." data-sk="Listuj slovíčka ako na Instagrame a každý deň venuj päť minút tomu, čo je na rade. Sadu ti AI pripraví z témy, fotky učebnice alebo v PLUS z YouTube videa.">Swipe through words like on Instagram and spend five minutes a day on what is due. AI builds the set from a topic, a photo of your textbook or, with PLUS, a YouTube video.</p>
             <div class="hero-cta reveal">
                 <a href="/register" class="btn btn-lg btn-primary" data-en="Start for free" data-sk="Začni zadarmo">Start for free</a>
                 <a href="/demo" class="btn btn-lg btn-ghost" data-en="Try demo →" data-sk="Vyskúšať demo →">Try demo →</a>
             </div>
             <div class="trust reveal">
                 <span class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-en="No credit card required" data-sk="Bez platobnej karty">No credit card required</span></span>
-                <span class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-en="Works offline" data-sk="Funguje offline">Works offline</span></span>
+                <span class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-en="Flashcards work offline" data-sk="Kartičky aj offline">Flashcards work offline</span></span>
             </div>
             <p class="hero-login reveal"><span data-en="Already have an account?" data-sk="Už máš účet?">Already have an account?</span><a href="/login" data-en="Log in" data-sk="Prihlásiť sa">Log in</a></p>
             <button id="installBtn" class="btn btn-ghost btn-sm">📲 <span data-en="Install App" data-sk="Inštalovať aplikáciu">Install App</span></button>
@@ -317,12 +317,12 @@ function svg(k){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColo
 /* ── DATA ── */
 const STEPS = {
     en: [
-        { num:"1", title:"Make a set in seconds", desc:"Type a topic, snap a photo of your vocabulary, paste a YouTube link, or your own list." },
+        { num:"1", title:"Make a set in seconds", desc:"Type a topic, snap a photo of your vocabulary, paste your own list or, with PLUS, a YouTube link." },
         { num:"2", title:"Five minutes a day", desc:"Today picks the words that are due: flashcards, choosing the meaning, filling in a sentence, listening." },
         { num:"3", title:"Swipe like on Instagram", desc:"Swipe to the next word, tap for the translation, double-tap when you know it." },
     ],
     sk: [
-        { num:"1", title:"Sada za pár sekúnd", desc:"Napíš tému, odfoť slovíčka, vlož odkaz na YouTube alebo vlastný zoznam." },
+        { num:"1", title:"Sada za pár sekúnd", desc:"Napíš tému, odfoť slovíčka, vlož vlastný zoznam alebo v PLUS odkaz na YouTube." },
         { num:"2", title:"Päť minút denne", desc:"Dnes ti vyberie slová, ktoré sú na rade: kartičky, výber významu, doplnenie do vety, počúvanie." },
         { num:"3", title:"Listuj ako na Instagrame", desc:"Potiahni na ďalšie slovo, ťukni na preklad, dvakrát ťukni, keď ho vieš." },
     ]
@@ -333,7 +333,7 @@ const FEATURES = {
         { ic:"camera", title:"AI from a photo", desc:"Snap a textbook page or a screenshot. AI reads the words and builds the set." },
         { ic:"video", tag:"PLUS", title:"AI from a YouTube video", desc:"Paste a public video link. AI watches it and picks the vocabulary worth learning." },
         { ic:"pencil", title:"Or add them yourself", desc:"Create sets by hand or bulk-import from Excel, CSV or a text file." },
-        { ic:"offline", title:"Works offline", desc:"Install as a mobile app (PWA) and keep learning even without internet." },
+        { ic:"offline", title:"Flashcards offline", desc:"Install as a mobile app (PWA) and swipe or test yourself on your sets without internet. The daily session needs a connection." },
         { ic:"repeat", title:"Smart repetition", desc:"Words repeat based on your level. Struggling words come up more often." },
         { ic:"chart", title:"Progress tracking", desc:"See your success rate, the hardest words, and watch your knowledge grow." },
         { ic:"ear", title:"Sentences and listening", desc:"Every word gets an example sentence. Fill it in and train your ear with audio." },
@@ -344,7 +344,7 @@ const FEATURES = {
         { ic:"camera", title:"AI z fotky", desc:"Odfoť stránku učebnice alebo screenshot. AI prečíta slovíčka a vytvorí sadu." },
         { ic:"video", tag:"PLUS", title:"AI z YouTube videa", desc:"Vlož odkaz na verejné video. AI si ho pozrie a vyberie slovíčka, ktoré stoja za naučenie." },
         { ic:"pencil", title:"Alebo si ich pridaj sám", desc:"Vytváraj sady ručne alebo hromadne importuj z Excelu, CSV či textového súboru." },
-        { ic:"offline", title:"Funguje offline", desc:"Nainštaluj ako mobilnú appku (PWA) a uč sa aj bez internetu." },
+        { ic:"offline", title:"Kartičky aj offline", desc:"Nainštaluj si mobilnú appku (PWA) a listuj či skúšaj sa z kartičiek aj bez internetu. Denné učenie potrebuje pripojenie." },
         { ic:"repeat", title:"Inteligentné opakovanie", desc:"Slovíčka sa opakujú podľa znalostí. To, čo ti nejde, príde znova skôr." },
         { ic:"chart", title:"Sledovanie pokroku", desc:"Sleduj úspešnosť, najťažšie slovíčka a pozoruj, ako znalosti rastú." },
         { ic:"ear", title:"Vety a počúvanie", desc:"Každé slovo má príkladovú vetu. Doplníš ho do nej a so zvukom si precvičíš aj sluch." },

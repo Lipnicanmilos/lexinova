@@ -82,10 +82,13 @@ function renderPacks() {
     renderPackLanguages();
     const groups = packGroups.filter(g => g.language === packLanguage);
     const big = groups.filter(g => g.lessons_icon);
-    const [first, ...rest] = groups.filter(g => !g.lessons_icon).map(g => `
+    // Poradie určuje server; veľké balíčky majú spoločný nadpis na mieste prvého z nich.
+    document.getElementById('packList').innerHTML = groups.map(g => {
+        if (g.lessons_icon) return g === big[0] ? bigPacks(big) : '';
+        return `
         <h2 class="pack-group">${escapeHtml(sk ? g.name_sk : g.name_en)}</h2>
-        <ul class="pack-list">${packRows(g)}</ul>`);
-    document.getElementById('packList').innerHTML = first + (big.length ? bigPacks(big) : '') + rest.join('');
+        <ul class="pack-list">${packRows(g)}</ul>`;
+    }).join('');
     renderPackSummary();
 }
 

@@ -73,3 +73,9 @@ def test_pages_with_icons_link_the_subset():
         if has_icons and 'css/icons.css' not in text:
             offenders.append(path)
     assert not offenders, 'ikony bez štýlu v: ' + ', '.join(offenders)
+
+
+def test_icons_stay_blank_until_the_font_loads():
+    """So `swap` by sa pri pomalom načítaní namiesto ikon ukázali prázdne štvorčeky."""
+    css = io.open(ICONS_CSS, encoding='utf-8').read()
+    assert css.count('font-display: block;') == css.count('@font-face') == 2

@@ -125,8 +125,15 @@ _LANGUAGES = [
 ]
 
 
-# (jazyk, id, po slovensky, po anglicky, balíčky)
-GROUPS = [
+_TOPIC_PACKS = [
+    (language, group_id, name_sk, name_en, [make(*topic) for topic in topics])
+    for language, make in _LANGUAGES
+    for group_id, name_sk, name_en, topics in _TOPIC_GROUPS
+]
+# (jazyk, id, po slovensky, po anglicky, balíčky), v poradí, v akom sa ukážu.
+# Cestovanie je prvé: Dnes nový účet posiela po „letisko alebo hotel" a veľké
+# balíčky, kde je zadarmo len prvá lekcia, by mu ho odsunuli pod obrazovku.
+GROUPS = _TOPIC_PACKS[:1] + [
     # Maturita je len po anglicky: ostatné jazyky majú témy spoločné, túto nie.
     ("en", "exam", "Maturita", "School-leaving exam", [
         _english_pack("maturita", "Slovíčka na maturitu", "fa-solid fa-graduation-cap"),
@@ -134,11 +141,7 @@ GROUPS = [
     ("en", "maturita-b1", "Maturita B1", "School-leaving exam B1", _lessons("maturita-b1", "Maturita B1")),
     ("en", "praca-v-zahranici", "Práca v zahraničí", "Working abroad", _lessons("praca-v-zahranici", "Práca v zahraničí")),
     ("en", "frazove-slovesa", "Frázové slovesá", "Phrasal verbs", _lessons("frazove-slovesa", "Frázové slovesá")),
-] + [
-    (language, group_id, name_sk, name_en, [make(*topic) for topic in topics])
-    for language, make in _LANGUAGES
-    for group_id, name_sk, name_en, topics in _TOPIC_GROUPS
-]
+] + _TOPIC_PACKS[1:]
 PACKS = {pack.key: pack for *_, packs in GROUPS for pack in packs}
 PLUS_KEYS = [pack.key for pack in PACKS.values() if pack.plus]
 # Ikona v zozname, kde je veľký balíček jeden rozbaľovací riadok.

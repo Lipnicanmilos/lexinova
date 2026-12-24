@@ -135,7 +135,10 @@ def test_lessons_lock_when_plus_ends_and_keep_progress(client, db):
 
 def test_exam_pack_opens_for_free_account(client):
     _login(client, "pack-exam@example.com")
-    assert client.get("/api/v1/packs").json()["groups"][0]["id"] == "exam"
+    # Cestovanie je navrchu, lebo naň posiela Dnes; maturita hneď pod ním, pred balíčkami pre PLUS.
+    groups = client.get("/api/v1/packs").json()["groups"]
+    assert [g["id"] for g in groups[:3]] == ["travel", "exam", "maturita-b1"]
+    assert {g["language"] for g in groups[:3]} == {"en"}
     category_id = _on(client, "en-maturita")  # 40 slov, viac než limit vlastnej sady
     assert client.get(f"/ucenie?category={category_id}", follow_redirects=False).status_code == 200
     assert len(client.get("/api/v1/learn/feed").json()) == 40
