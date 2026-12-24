@@ -418,6 +418,10 @@ def test_instructions_allow_native_help_and_list_focus_words():
     profile = TutorProfile(user_id=1, level="A2", language_from="en", language_to="sk")
     plain = svc.build_instructions(profile)
     assert '"ⓘ "' in plain and "Slovak" in plain and "learner's set" not in plain
+    # Oprava sa nečíta nahlas, preto má správny tvar zaznieť aj v odpovedi.
+    assert '"✔ "' in plain and "NOT read aloud" in plain
+    # Otázka na konci každej odpovede pôsobila ako výsluch.
+    assert "Do not ask a question in every reply" in plain
     focused = svc.build_instructions(profile, {"name": "12 lesson", "words": [
         {"word": "When did you go?", "translation": "Kedy si išiel?"}]})
     assert '"12 lesson"' in focused and "- When did you go? — Kedy si išiel?" in focused

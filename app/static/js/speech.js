@@ -39,19 +39,38 @@
             : (synth.onvoiceschanged = refreshVoices);
     }
 
+    /* Zariadenie má pre jeden jazyk často viac hlasov a prvý v zozname býva ten
+       najstarší, robotický. Poznáme ich len podľa mena: Edge „Online (Natural)",
+       Apple „(Premium)" / „(Enhanced)", Chrome „Google …". */
+    var GOOD_VOICE = [[/natural|premium|neural/i, 40], [/enhanced|siri/i, 30], [/^google/i, 20]];
+    // Žartovné hlasy macOS a eSpeak: horšie než ktorýkoľvek bežný hlas jazyka.
+    var BAD_VOICE = /espeak|^(albert|bad news|bahh|bells|boing|bubbles|cellos|eddy|flo|fred|good news|grandma|grandpa|jester|junior|kathy|organ|ralph|reed|rocko|sandy|shelley|superstar|trinoids|whisper|wobble|zarvox)\b/i;
+    function voiceScore(voice, sameRegion) {
+        var name = String(voice.name || '');
+        var score = sameRegion ? 100 : 0;
+        if (BAD_VOICE.test(name)) score -= 150;
+        for (var i = 0; i < GOOD_VOICE.length; i++) {
+            if (GOOD_VOICE[i][0].test(name)) { score += GOOD_VOICE[i][1]; break; }
+        }
+        // Hlas zo servera bez internetu mlčí a kartičky fungujú aj offline.
+        if (voice.localService === false && global.navigator && global.navigator.onLine === false) score -= 1000;
+        return score;
+    }
+
     function pickVoice(lang) {
         if (!voices.length) refreshVoices();
         if (!voices.length) return null;
         var want = String(lang || '').toLowerCase().replace('_', '-');
         var base = want.split('-')[0];
         var norm = function (v) { return String(v.lang || '').toLowerCase().replace('_', '-'); };
-        var exact = null, sameLang = null;
+        var best = null, bestScore = -Infinity;
         for (var i = 0; i < voices.length; i++) {
             var vl = norm(voices[i]);
-            if (!exact && vl === want) exact = voices[i];
-            if (!sameLang && vl.split('-')[0] === base) sameLang = voices[i];
+            if (vl.split('-')[0] !== base) continue;
+            var score = voiceScore(voices[i], vl === want);
+            if (score > bestScore) { best = voices[i]; bestScore = score; }
         }
-        return exact || sameLang || null;
+        return best;
     }
 
     function hasVoiceFor(lang) { return !!pickVoice(lang); }
@@ -178,6 +197,30 @@
         });
     }
 
+    /* Dlhší text na kúsky po celých vetách. Hlasy zo servera v Chrome po asi
+       15 sekundách stíchnu; krátky text ostáva vcelku, aby medzi vetami nevznikali
+       medzery. Skratka („Mr.") vetu nekončí. */
+    var CHUNK_CHARS = 120;
+    var ABBREVIATION = /(^|\s)(mr|mrs|ms|dr|st|prof|hr|fr|sr|sra|sig|vs|etc|napr|tzv)\.$/i;
+    function chunks(text) {
+        var parts = [], current = '';
+        (String(text || '').match(/\S+\s*/g) || []).forEach(function (word) {
+            current += word;
+            var trimmed = current.trim();
+            if (/[.!?…]["'”“»)]*$/.test(trimmed) && !ABBREVIATION.test(trimmed)) {
+                parts.push(trimmed);
+                current = '';
+            }
+        });
+        if (current.trim()) parts.push(current.trim());
+        return parts.reduce(function (out, sentence) {
+            var last = out.length - 1;
+            if (last >= 0 && out[last].length + sentence.length < CHUNK_CHARS) out[last] += ' ' + sentence;
+            else out.push(sentence);
+            return out;
+        }, []);
+    }
+
     function cancel() { try { if (synth) synth.cancel(); } catch (e) {} }
 
     global.LexiSpeech = {
@@ -192,6 +235,7 @@
         getRate: getRate,
         speak: speak,
         speakAsync: speakAsync,
+        chunks: chunks,
         cancel: cancel,
     };
 })(window);
