@@ -223,7 +223,7 @@ PADDLE_PRICE_ANNUAL=pri_...           # price ID pre PLUS Ročne (€39,99)
 # TUTOR_MODEL=claude-haiku-5-5          # len pri claude: rozhovor
 # TUTOR_SUMMARY_MODEL=claude-sonnet-5-5 # len pri claude: súhrn relácie do pamäte
 # GEMINI_EMBED_MODEL=gemini-embedding-001  # vektory spomienok (768 rozmerov)
-# GROQ_STT_MODEL=whisper-large-v3-turbo # prepis reči
+# GROQ_STT_MODEL=whisper-large-v3 # prepis reči (po kvóte skúsi druhý model)
 # TUTOR_DAILY_MESSAGES=100              # strop správ na používateľa a deň
 # TUTOR_SESSION_MESSAGES=300            # strop správ v jednom rozhovore
 # Limity Free účtu
@@ -557,7 +557,7 @@ LexiNova/
 - `POST /api/v1/tutor/speak` — `{text, language, rate}` → MP3 ľudským hlasom; 503 = vypnutý alebo minutý mesačný strop, číta prehliadač
 - `DELETE /api/v1/tutor/memory` — zabudni všetko (sada so slovíčkami ostáva)
 
-> **Hlas:** prehliadač nahráva (MediaRecorder) a ticho po vete rozpozná sám (hlasitosť z `AnalyserNode` oproti hluku miestnosti); nahrávka ide na `POST /api/v1/tutor/transcribe` (telo = zvuk, `Content-Type: audio/webm|ogg|mp4`, max 3 MB) → **Groq Whisper** (`whisper-large-v3-turbo`, záloha Gemini) vráti `{text, language}` — jazyk rozpozná sám, takže sa dá hovoriť po anglicky aj po slovensky. Funguje aj vo Firefoxe. „Plynulý rozhovor" nechá mikrofón zapnutý, po odpovedi sa znova počúva a hlasná reč počas Lexi ju preruší. Nahrávka sa neukladá.
+> **Hlas:** prehliadač nahráva (MediaRecorder) a ticho po vete rozpozná sám (hlasitosť z `AnalyserNode` oproti hluku miestnosti); nahrávka ide na `POST /api/v1/tutor/transcribe` (telo = zvuk, `Content-Type: audio/webm|ogg|mp4`, max 3 MB) → **Groq Whisper** (`whisper-large-v3`, po kvóte turbo, potom Gemini) vráti `{text, language}` — jazyk vyberá len z `?languages=en,sk` (učený, materinský), takže sa dá hovoriť po anglicky aj po slovensky. Funguje aj vo Firefoxe. „Plynulý rozhovor" nechá mikrofón zapnutý, po odpovedi sa znova počúva a hlasná reč počas Lexi ju preruší. Nahrávka sa neukladá.
 >
 > **Pomoc po slovensky:** keď používateľ hovorí po slovensky alebo prosí o vysvetlenie, odpoveď končí riadkom „ⓘ …" v materinskom jazyku; API ho vracia zvlášť (`help`), klient ho ukáže pod odpoveďou a prečíta slovenským hlasom.
 >
