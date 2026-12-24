@@ -112,7 +112,7 @@ def test_known_word_leaves_the_feed(client, db_factory):
     finally:
         db.close()
 
-    res = client.post("/api/v1/words/test/submit", json=[{"word_id": word_id, "is_correct": True}])
+    res = client.post("/api/v1/words/test/submit", json=[{"word_id": word_id, "is_correct": True, "self_rated": True}])
     assert res.status_code == 200
     assert _words(_feed(client)) == ["other"]
 

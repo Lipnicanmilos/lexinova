@@ -13,7 +13,8 @@ from app.utils import utcnow
 # Priehradka → o koľko dní sa slovo vráti.
 BOX_INTERVAL_DAYS = {1: 1, 2: 3, 3: 7, 4: 16, 5: 35}
 MAX_BOX = max(BOX_INTERVAL_DAYS)
-# Slovo označené „Viem" ručne (alebo v starých dátach) ide rovno sem.
+# Od tejto priehradky sa slovo ráta ako „Viem". Označené ručne (alebo v starých
+# dátach) ide rovno sem.
 KNOWN_BOX = 2
 
 
@@ -40,6 +41,17 @@ def apply_answer(
         return box, due_at
     new_box = min(box + 1, MAX_BOX)
     return new_box, _due_after(BOX_INTERVAL_DAYS[new_box], now)
+
+
+def is_known(was_known: bool, box: int, is_correct: bool, self_rated: bool = False) -> bool:
+    """Či sa slovo po odpovedi ráta ako „Viem". `box` je už nová priehradka.
+
+    Jedna trafená možnosť zo štyroch hneď po kartičke nič nedokazuje. Slovo sa
+    preto ráta, až keď ho človek vie aj v ďalší deň: do druhej priehradky ho
+    skôr nič nepustí. Keď sám povie „Viem" (`self_rated`), platí to hneď, inak
+    by sa mu to isté slovo vracalo v Listuj aj na kartičkách.
+    """
+    return is_correct and (self_rated or was_known or box >= KNOWN_BOX)
 
 
 def apply_manual_level(

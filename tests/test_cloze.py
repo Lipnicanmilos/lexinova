@@ -388,7 +388,9 @@ def test_cloze_answers_are_saved_like_flashcard_answers(client, db_factory):
     db = db_factory()
     try:
         word = db.query(Word).filter(Word.id == gate["id"]).one()
-        assert word.knowledge_level == KnowledgeLevel.KNOW and word.times_tested == 1
+        assert word.times_tested == 1 and word.times_correct == 1 and word.box == 1
+        # Trefená možnosť ešte neznamená „Viem", to rozhodne až ďalší deň.
+        assert word.knowledge_level == KnowledgeLevel.DONT_KNOW
     finally:
         db.close()
 

@@ -16,7 +16,7 @@ const T = {
         newWord: 'Nové slovo', again: 'Ešte raz',
         newWords: n => n === 1 ? '1 nové slovo' : n < 5 ? `${n} nové slová` : `${n} nových slov`,
         practised: n => `Precvičené slová: ${n}`,
-        newExplain: 'Zajtra prídu znova, aby ti ostali v hlave. Nemusíš nič vyberať.',
+        newExplain: 'Zajtra prídu znova. Čo budeš vedieť aj vtedy, zaráta sa medzi slová, ktoré vieš.',
         tomorrowTitle: 'Zopakuješ zajtra', allRight: 'Všetko správne. Tieto slová sa vrátia až o pár dní.',
         backSet: 'Späť na sadu', backToday: 'Späť na Dnes',
         emptyTitle: 'Na dnes hotovo', emptyText: 'Ďalšie slová prídu zajtra.',
@@ -33,7 +33,7 @@ const T = {
         newWord: 'New word', again: 'Once more',
         newWords: n => n === 1 ? '1 new word' : `${n} new words`,
         practised: n => `Words practised: ${n}`,
-        newExplain: 'They come back tomorrow so they stick. You don\'t have to pick anything.',
+        newExplain: 'They come back tomorrow. The ones you still know then count as words you know.',
         tomorrowTitle: 'Coming back tomorrow', allRight: 'All correct. These words come back in a few days.',
         backSet: 'Back to the set', backToday: 'Back to Today',
         emptyTitle: 'Done for today', emptyText: 'More words will come tomorrow.',
@@ -254,10 +254,12 @@ function buzz(correct) {
 }
 
 /* ── ODPOVEDE ── */
-function recordAnswer(item, correct) {
+/* `selfRated`: človek sám povedal „Viem". Na otázke to o slove ešte nerozhodne,
+   tam sa ako „Viem" zaráta až správna odpoveď v ďalší deň. */
+function recordAnswer(item, correct, selfRated = false) {
     if (item.retry) return;
     awaiting.delete(item.id);
-    answers.push({ word_id: item.id, is_correct: correct });
+    answers.push({ word_id: item.id, is_correct: correct, self_rated: selfRated });
     if (correct) rightCount++;
     else {
         wrongItems.push(item);
@@ -274,7 +276,7 @@ function nextItem() {
 function answerCard(correct) {
     if (!revealed || answered) return;
     answered = true;
-    recordAnswer(items[idx], correct);
+    recordAnswer(items[idx], correct, true);
     window.throwCard?.(correct);
     nextItem();
 }
@@ -287,7 +289,7 @@ function answerNewCard(known) {
     answered = true;
     if (known) {
         items.splice(question, 1);
-        recordAnswer(item, true);
+        recordAnswer(item, true, true);
     } else awaiting.add(item.id);
     window.throwCard?.(true);
     nextItem();

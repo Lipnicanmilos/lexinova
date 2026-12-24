@@ -113,6 +113,8 @@ class LearnItem(BaseModel):
 class TestResult(BaseModel):
     word_id: int
     is_correct: bool
+    # Človek sám povedal „Viem" (kartička, Listuj), nebola to odpoveď na otázku.
+    self_rated: bool = False
 
 class ReviewSession(BaseModel):
     """Dokoncene prehravanie v Opakovani (auto-play) — pocet prejdenych kariet."""

@@ -180,7 +180,7 @@ def test_submit_writes_word_progress_not_teacher_words(client, db_factory):
         "/api/v1/words/test/start", json={"category_id": cat["id"], "knowledge_levels": ["dont_know", "learning", "know"], "limit": 10}
     ).json()
     results = [
-        {"word_id": words[0]["id"], "is_correct": True},
+        {"word_id": words[0]["id"], "is_correct": True, "self_rated": True},
         {"word_id": words[1]["id"], "is_correct": False},
     ]
     res = client.post("/api/v1/words/test/submit", json=results)
@@ -204,7 +204,7 @@ def test_submit_writes_word_progress_not_teacher_words(client, db_factory):
         db.close()
 
     # druhé kolo — upsert (nie duplicitný riadok)
-    client.post("/api/v1/words/test/submit", json=[{"word_id": words[0]["id"], "is_correct": True}])
+    client.post("/api/v1/words/test/submit", json=[{"word_id": words[0]["id"], "is_correct": True, "self_rated": True}])
     db = db_factory()
     try:
         rows = db.query(WordProgress).filter(
@@ -231,7 +231,7 @@ def test_own_words_regression(client, db_factory):
         "/api/v1/words/test/start", json={"category_id": cat["id"], "knowledge_levels": ["dont_know", "learning", "know"], "limit": 10}
     ).json()
     res = client.post(
-        "/api/v1/words/test/submit", json=[{"word_id": words[0]["id"], "is_correct": True}]
+        "/api/v1/words/test/submit", json=[{"word_id": words[0]["id"], "is_correct": True, "self_rated": True}]
     )
     assert res.status_code == 200
 
@@ -305,8 +305,8 @@ def test_class_overview(client, db_factory):
     client.post(
         "/api/v1/words/test/submit",
         json=[
-            {"word_id": words[0]["id"], "is_correct": True},
-            {"word_id": words[1]["id"], "is_correct": True},
+            {"word_id": words[0]["id"], "is_correct": True, "self_rated": True},
+            {"word_id": words[1]["id"], "is_correct": True, "self_rated": True},
             {"word_id": words[2]["id"], "is_correct": False},
         ],
     )
@@ -333,7 +333,7 @@ def test_class_overview(client, db_factory):
 
 def _answer(client, word_id, *results):
     for correct in results:
-        res = client.post("/api/v1/words/test/submit", json=[{"word_id": word_id, "is_correct": correct}])
+        res = client.post("/api/v1/words/test/submit", json=[{"word_id": word_id, "is_correct": correct, "self_rated": True}])
         assert res.status_code == 200
 
 

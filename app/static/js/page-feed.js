@@ -228,7 +228,7 @@ function showTranslation(card, show) {
 function markKnown(card) {
     if (card.dataset.known) return;
     card.dataset.known = '1';
-    answers.push({ word_id: Number(card.dataset.id), is_correct: true });
+    answers.push({ word_id: Number(card.dataset.id), is_correct: true, self_rated: true });
     WKOfflineCache.moveToKnown([Number(card.dataset.id)]);
     updateEnd();
 

@@ -75,7 +75,7 @@ def test_submit_still_records_progress_correctly(db_factory):
     db = db_factory()
     try:
         user, words = _seed(db, "batch2@example.com", count=4)
-        results = [Answer(word_id=w.id, is_correct=(i < 3)) for i, w in enumerate(words)]
+        results = [Answer(word_id=w.id, is_correct=(i < 3), self_rated=True) for i, w in enumerate(words)]
 
         submit_test_results(results=results, db=db, current_user=user)
 

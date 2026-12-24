@@ -21,7 +21,7 @@ from app.services.class_access import (
 )
 from app.services.limits import WORD_LIMIT_FREE
 from app.services.runtime import logger
-from app.services.srs import apply_answer, apply_manual_level
+from app.services.srs import apply_answer, apply_manual_level, is_known
 from app.services.stats_service import level_value, record_level_changes
 from app.services.session_auth import get_authenticated_user
 from app.utils import utcnow
@@ -522,8 +522,11 @@ def submit_test_results(
             if result.is_correct:
                 word.times_correct += 1
                 correct_count += 1
-            new_level = KnowledgeLevel.KNOW if result.is_correct else KnowledgeLevel.DONT_KNOW
+            word.box, word.due_at = apply_answer(word.box, word.due_at, result.is_correct)
             previous_level = level_value(word.knowledge_level)
+            known = is_known(previous_level == KnowledgeLevel.KNOW.value, word.box,
+                             result.is_correct, result.self_rated)
+            new_level = KnowledgeLevel.KNOW if known else KnowledgeLevel.DONT_KNOW
             if level_value(new_level) != previous_level:
                 level_events.append({
                     "user_id": current_user.id,
@@ -532,7 +535,6 @@ def submit_test_results(
                     "level": level_value(new_level),
                 })
             word.knowledge_level = new_level
-            word.box, word.due_at = apply_answer(word.box, word.due_at, result.is_correct)
             word.last_tested = utcnow()
             word.updated_at = utcnow()
             # Hodnoty sú na objekte (odpoveď ich vracia), ale zapíšeme ich jedným
@@ -569,8 +571,11 @@ def submit_test_results(
         if result.is_correct:
             progress.times_correct = (progress.times_correct or 0) + 1
             correct_count += 1
-        new_level = KnowledgeLevel.KNOW if result.is_correct else KnowledgeLevel.DONT_KNOW
+        progress.box, progress.due_at = apply_answer(progress.box, progress.due_at, result.is_correct)
         previous_level = level_value(progress.knowledge_level)
+        known = is_known(previous_level == KnowledgeLevel.KNOW.value, progress.box,
+                         result.is_correct, result.self_rated)
+        new_level = KnowledgeLevel.KNOW if known else KnowledgeLevel.DONT_KNOW
         if level_value(new_level) != previous_level:
             level_events.append({
                 "user_id": current_user.id,
@@ -579,7 +584,6 @@ def submit_test_results(
                 "level": level_value(new_level),
             })
         progress.knowledge_level = new_level
-        progress.box, progress.due_at = apply_answer(progress.box, progress.due_at, result.is_correct)
         progress.last_tested = utcnow()
         progress.updated_at = utcnow()
         category_ids.add(word.category_id)

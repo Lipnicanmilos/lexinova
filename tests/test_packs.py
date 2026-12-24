@@ -243,7 +243,7 @@ def test_learning_from_packs_counts_in_stats(client, db):
     _on(client)
     word_id = client.get("/api/v1/learn/session").json()[0]["id"]
     for _ in range(3):
-        client.post("/api/v1/words/test/submit", json=[{"word_id": word_id, "is_correct": True, "new_level": "know"}])
+        client.post("/api/v1/words/test/submit", json=[{"word_id": word_id, "is_correct": True, "self_rated": True}])
     stats = client.get("/api/user/stats").json()
     assert stats["words_by_level"]["know"] == 1
     assert stats["total_words"] == 1 and stats["mastery_pct"] == 100

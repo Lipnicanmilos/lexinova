@@ -19,7 +19,7 @@ from app.services.learning import (
     CARD, CHOICE, CLOZE, LISTEN, NEW_BLOCK, NEW_MAX, NEW_MIN, SESSION_SIZE, exercises_for, weave_new,
 )
 from app.services.limits import CATEGORY_LIMIT_FREE
-from app.services.srs import BOX_INTERVAL_DAYS, MAX_BOX, apply_answer, apply_manual_level
+from app.services.srs import BOX_INTERVAL_DAYS, MAX_BOX, apply_answer, apply_manual_level, is_known
 from app.utils import utcnow
 
 NOW = datetime(2026, 11, 2, 8, 30)
@@ -125,10 +125,70 @@ def test_submit_updates_box_and_due_date(client, db_factory):
         ok, bad = db.get(Word, ok_id), db.get(Word, bad_id)
         assert ok.box == 1 and ok.due_at is not None
         assert bad.box == 1 and bad.due_at is not None
-        assert ok.knowledge_level == KnowledgeLevel.KNOW
+        assert ok.knowledge_level == KnowledgeLevel.DONT_KNOW  # „Viem" až v ďalší deň
         assert bad.knowledge_level == KnowledgeLevel.DONT_KNOW
     finally:
         db.close()
+
+
+def _seed_one(db_factory, email):
+    db = db_factory()
+    try:
+        user_id = _user(db, email).id
+        _set(db, user_id, words=[("dog", "pes")])
+        return db.query(Word.id).filter(Word.user_id == user_id).scalar()
+    finally:
+        db.close()
+
+
+def _submit(client, db_factory, word_id, **answer):
+    res = client.post("/api/v1/words/test/submit", json=[{"word_id": word_id, "is_correct": True, **answer}])
+    assert res.status_code == 200
+    db = db_factory()
+    try:
+        return db.get(Word, word_id).knowledge_level
+    finally:
+        db.close()
+
+
+def _next_day(db_factory, word_id):
+    db = db_factory()
+    try:
+        db.get(Word, word_id).due_at = utcnow() - timedelta(hours=1)
+        db.commit()
+    finally:
+        db.close()
+
+
+def test_word_counts_as_known_only_on_another_day(client, db_factory):
+    """Jedna trefená možnosť zo štyroch ešte nie je „Viem", ani tri za sebou v ten istý deň."""
+    email = "known-later@example.com"
+    _login(client, email)
+    word_id = _seed_one(db_factory, email)
+
+    assert _submit(client, db_factory, word_id) == KnowledgeLevel.DONT_KNOW
+    assert _submit(client, db_factory, word_id) == KnowledgeLevel.DONT_KNOW
+    _next_day(db_factory, word_id)
+    assert _submit(client, db_factory, word_id) == KnowledgeLevel.KNOW
+    # Opakovanie navyše známe slovo nezhodí, chyba áno.
+    assert _submit(client, db_factory, word_id) == KnowledgeLevel.KNOW
+    assert _submit(client, db_factory, word_id, is_correct=False) == KnowledgeLevel.DONT_KNOW
+
+
+def test_self_rated_word_counts_as_known_at_once(client, db_factory):
+    email = "known-self@example.com"
+    _login(client, email)
+    word_id = _seed_one(db_factory, email)
+    assert _submit(client, db_factory, word_id, self_rated=True) == KnowledgeLevel.KNOW
+
+
+def test_self_rated_mistake_is_not_known():
+    assert is_known(True, 1, is_correct=False, self_rated=True) is False
+
+
+def test_old_known_words_stay_known():
+    """Slová, ktoré boli „Viem" podľa starého pravidla, sú ešte v prvej priehradke."""
+    assert is_known(True, 1, is_correct=True) is True
 
 
 def test_manual_level_change_sets_the_schedule(client, db_factory):

@@ -50,9 +50,9 @@ def test_test_submit_records_only_real_level_changes(client, db_factory):
     word_id = _add_word(client, category["id"])
 
     # dont_know → know (zmena, zapíše sa)
-    client.post("/api/v1/words/test/submit", json=[{"word_id": word_id, "is_correct": True}])
+    client.post("/api/v1/words/test/submit", json=[{"word_id": word_id, "is_correct": True, "self_rated": True}])
     # know → know (bez zmeny, nezapisuje sa)
-    client.post("/api/v1/words/test/submit", json=[{"word_id": word_id, "is_correct": True}])
+    client.post("/api/v1/words/test/submit", json=[{"word_id": word_id, "is_correct": True, "self_rated": True}])
 
     events = _events(db_factory, word_id)
     assert [(e.previous_level, e.level) for e in events] == [("dont_know", "know")]
@@ -93,7 +93,7 @@ def test_stats_expose_learned_last_week(client, db_factory):
     second = _add_word(client, category["id"], "milk")
 
     client.post("/api/v1/words/test/submit", json=[
-        {"word_id": first, "is_correct": True},
+        {"word_id": first, "is_correct": True, "self_rated": True},
         {"word_id": second, "is_correct": False},
     ])
 
