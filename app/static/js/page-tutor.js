@@ -492,7 +492,7 @@
 
     /* ── hlas dnu: nahrávka → /transcribe (Whisper) ──
        Fázy mikrofónu: off (zatvorený), paused (otvorený, nepočúva — čaká sa na
-       AI), armed (nahráva, čaká na začiatok reči), speech (hovoríš, čaká sa na
+       AI), armed (počúva, čaká na začiatok reči), speech (hovoríš, čaká sa na
        ticho), watch (hovorí Lexi, sleduje sa, či do nej neskočíš). */
     var canRecord = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     var VAD = {
@@ -500,19 +500,19 @@
         startMs: 150,        // toľko hlasitej reči za sebou = začal hovoriť
         // Toľko ticha po reči = dohovoril. Začiatočník hľadá slová dlhšie; pri
         // kratšom tichu by mu Lexi skákala do reči.
-        endSilenceMs: { A1: 1200, A2: 1000, B1: 850 },
-        endSilenceDefaultMs: 750,
+        endSilenceMs: { A1: 1400, A2: 1200, B1: 1000 },
+        endSilenceDefaultMs: 900,
         maxMs: 30000,        // najdlhšia nahrávka
-        idleRestartMs: 15000, // nahrávka bez reči sa zahodí a začne nová (nech nerastie)
         bargeMs: 350,        // toľko hlasitej reči počas Lexi = skáčeš jej do reči
-        // O toľko mešká zvuk, z ktorého sa nahráva skočenie do reči: nahrávka tak
-        // obsahuje aj začiatok vety spred `bargeMs`. Musí byť kratšie než ticho na konci.
+        // Nahráva sa, až keď začneš hovoriť: dlhé ticho na začiatku kazí prepis aj
+        // rozpoznanie jazyka. Zvuk pre nahrávku preto mešká o toľkoto, aby v nej bol
+        // aj začiatok vety. Musí byť kratšie než ticho na konci.
         preRollMs: 500,
     };
     var mic = {
-        phase: 'off', stream: null, delayed: null, preRoll: false, ctx: null, analyser: null, buf: null, timer: 0,
+        phase: 'off', stream: null, delayed: null, ctx: null, analyser: null, buf: null, timer: 0,
         recorder: null, chunks: [], noise: 0.006, echo: 0, loudMs: 0, quietMs: 0,
-        heard: false, startedAt: 0, finishing: false,
+        startedAt: 0, finishing: false,
     };
 
     function showVoiceHint(text) {
@@ -583,13 +583,7 @@
 
         if (mic.phase === 'armed') {
             mic.loudMs = r > speakThr ? mic.loudMs + VAD.frameMs : 0;
-            if (mic.loudMs >= VAD.startMs) {
-                mic.phase = 'speech';
-                mic.heard = true;
-                mic.quietMs = 0;
-            } else if (now - mic.startedAt > VAD.idleRestartMs) {
-                restartRecording();
-            }
+            if (mic.loudMs >= VAD.startMs) startRecording();
         } else if (mic.phase === 'speech') {
             mic.quietMs = r < speakThr ? mic.quietMs + VAD.frameMs : 0;
             if (mic.quietMs >= (VAD.endSilenceMs[state.level] || VAD.endSilenceDefaultMs) || now - mic.startedAt > VAD.maxMs) finishRecording(true);
@@ -608,47 +602,49 @@
         return '';
     }
 
-    function startRecording(alreadySpeaking) {
-        var mime = pickMime();
-        var source = alreadySpeaking ? mic.delayed : mic.stream;
-        var recorder = mime ? new MediaRecorder(source, { mimeType: mime }) : new MediaRecorder(source);
-        var chunks = [];
-        mic.recorder = recorder;
-        mic.chunks = chunks;
-        mic.preRoll = !!alreadySpeaking;
-        recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-        recorder.start();
-        mic.startedAt = Date.now();
-        mic.loudMs = mic.quietMs = 0;
-        mic.heard = !!alreadySpeaking;
-        mic.phase = alreadySpeaking ? 'speech' : 'armed';
+    function arm() {
+        mic.loudMs = 0;
+        mic.phase = 'armed';
         setMicButton(true);
         setAvatar('listening', t('speakNow'));
     }
 
-    function restartRecording() {
-        var old = mic.recorder;
-        if (old) { old.onstop = null; try { old.stop(); } catch (e) {} }
-        startRecording(false);
+    function startRecording() {
+        var mime = pickMime();
+        var recorder = mime ? new MediaRecorder(mic.delayed, { mimeType: mime }) : new MediaRecorder(mic.delayed);
+        var chunks = [];
+        mic.recorder = recorder;
+        mic.chunks = chunks;
+        recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+        recorder.start();
+        mic.startedAt = Date.now();
+        mic.loudMs = mic.quietMs = 0;
+        mic.phase = 'speech';
+        setMicButton(true);
+        setAvatar('listening', t('speakNow'));
     }
 
-    /* Dohovoril (alebo ťukol na mikrofón): nahrávka ide na prepis, ak v nej
-       bola reč. `send=false` ju len zahodí. `byHand`: ukončil ju ťuknutím, teda
+    /* Dohovoril (alebo ťukol na mikrofón): nahrávka ide na prepis.
+       `send=false` ju zahodí. `byHand`: ukončil ju ťuknutím, teda
        bez ticha na konci — oneskorená nahrávka musí ešte dobehnúť. */
     function finishRecording(send, byHand) {
         var recorder = mic.recorder;
-        var heard = mic.heard;
         var chunks = mic.chunks;
-        var wait = send && byHand && mic.preRoll ? VAD.preRollMs : 0;
+        var wait = send && byHand ? VAD.preRollMs : 0;
         mic.phase = mic.stream ? 'paused' : 'off';
         mic.recorder = null;
         setMicButton(false);
-        if (!recorder || recorder.state === 'inactive') return;
+        if (!recorder || recorder.state === 'inactive') {
+            // Vypol počúvanie skôr, než začal hovoriť.
+            if (!continuous()) closeMic();
+            if (!state.busy) setAvatar('idle', t('yourTurn'));
+            return;
+        }
         recorder.onstop = function () {
             mic.finishing = false;
             var blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
             if (!continuous()) closeMic();
-            if (send && heard && blob.size) transcribe(blob);
+            if (send && blob.size) transcribe(blob);
             else if (!state.busy) setAvatar('idle', t('yourTurn'));
         };
         var stop = function () { try { recorder.stop(); } catch (e) { mic.finishing = false; } };
@@ -661,7 +657,7 @@
         state.speechTurn++;
         hush();
         resetLip();
-        startRecording(true);
+        startRecording();
     }
 
     function transcribe(blob) {
@@ -671,7 +667,7 @@
         }
         state.busy = true;
         setAvatar('thinking', t('transcribing'));
-        api('/transcribe', { method: 'POST', body: blob, headers: { 'Content-Type': blob.type } }).then(function (body) {
+        api('/transcribe?languages=' + state.languageFrom + ',' + state.languageTo, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type } }).then(function (body) {
             state.busy = false;
             var text = (body.text || '').trim();
             if (!text) {
@@ -695,7 +691,7 @@
         state.speechTurn++;
         resetLip();
         setMood('neutral');
-        openMic().then(function () { startRecording(false); }).catch(function (err) {
+        openMic().then(arm).catch(function (err) {
             closeMic();
             $('handsFreeToggle').checked = false;
             var denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');

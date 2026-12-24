@@ -604,11 +604,12 @@ async def end_session(session_id: int, request: Request, db: Session = Depends(g
 
 @router.post("/transcribe")
 @limiter.limit("150/hour")
-async def transcribe(request: Request, db: Session = Depends(get_db)):
+async def transcribe(request: Request, languages: str = "", db: Session = Depends(get_db)):
     """Nahrávka reči (telo požiadavky, `Content-Type: audio/...`) → `{text, language}`.
 
     Prepis robí Whisper (Groq), ktorý sám rozpozná jazyk — používateľ tak môže
-    tútorovi hovoriť po anglicky aj po slovensky bez prepínania. Funguje v každom
+    tútorovi hovoriť po anglicky aj po slovensky bez prepínania. `languages`
+    („en,sk" = učený, materinský) zúži, z čoho sa vyberá. Funguje v každom
     prehliadači s MediaRecorderom, aj vo Firefoxe. Nahrávku neukladáme."""
     user = get_authenticated_user(request, db)
     _require_access(user)
@@ -631,7 +632,8 @@ async def transcribe(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=503, detail="Prepis reči nie je nakonfigurovaný.")
 
     try:
-        result = await svc.transcribe_audio(bytes(data), mime)
+        expected = tuple(code for code in languages.lower().split(",") if code in svc.LANGUAGE_NAMES)[:2]
+        result = await svc.transcribe_audio(bytes(data), mime, expected)
     except GeminiRateLimited:
         raise HTTPException(status_code=429, detail=_BUSY)
     except Exception:

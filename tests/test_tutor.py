@@ -505,7 +505,7 @@ def test_transcribe_returns_text_and_language(client, db_factory, ai, monkeypatc
     _register_and_login(client, "tutor-stt@example.com", db_factory=db_factory)
     seen = {}
 
-    async def _fake(data, mime):
+    async def _fake(data, mime, languages):
         seen.update(data=data, mime=mime)
         return {"text": "ako sa povie obchod", "language": "sk"}
 
@@ -571,10 +571,10 @@ def test_transcription_falls_back_to_gemini(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "q")
     monkeypatch.setenv("GEMINI_API_KEY", "g")
 
-    async def _groq(data, mime):
+    async def _groq(data, mime, languages):
         raise RuntimeError("down")
 
-    async def _gemini(data, mime):
+    async def _gemini(data, mime, languages):
         return {"text": "hello", "language": "en"}
 
     monkeypatch.setattr(svc, "_transcribe_groq", _groq)
@@ -1175,3 +1175,88 @@ def test_google_request_uses_service_account_and_cached_token(monkeypatch):
         assert body["audioConfig"] == {"audioEncoding": "MP3", "speakingRate": 0.9}
         assert requests[-1].headers["Authorization"] == "Bearer tok"
     assert len(requests) == 3   # token raz, zvuk dvakrát
+
+
+# ── ktorým jazykom človek hovorí ───────────────────────────────────────────
+
+def _whisper(monkeypatch, heard, forced=None, status=None):
+    """Podstrčený Whisper: `heard` = prvý prepis, `forced` = {jazyk: prepis}.
+    Prepis je (jazyk, text, istota). Vráti zoznam odoslaných formulárov."""
+    import httpx
+    forms = []
+
+    def _handler(request):
+        raw = request.content.decode("utf-8", "replace")
+        form = {k: raw.split(f'name="{k}"')[1].split("\r\n\r\n")[1].split("\r\n")[0]
+                for k in ("model", "language") if f'name="{k}"' in raw}
+        forms.append(form)
+        code = (status or {}).get(form["model"] if "language" not in form else "forced", 200)
+        if code != 200:
+            return httpx.Response(code, json={})
+        name, text, confidence = heard if "language" not in form else forced[form["language"]]
+        return httpx.Response(200, json={"text": text, "language": name, "segments": [
+            {"text": text, "no_speech_prob": 0.01, "avg_logprob": confidence}]})
+
+    real = httpx.AsyncClient
+    monkeypatch.setenv("GROQ_API_KEY", "q")
+    monkeypatch.delenv("GROQ_STT_MODEL", raising=False)
+    monkeypatch.setattr(svc.httpx, "AsyncClient",
+                        lambda **kw: real(transport=httpx.MockTransport(_handler), **kw))
+    return forms
+
+
+def _hear(languages=("en", "sk")):
+    return asyncio.run(svc.transcribe_audio(b"zvuk", "audio/webm", languages))
+
+
+@pytest.mark.parametrize("mistaken", ["czech", "polish", "croatian", "slovenian"])
+def test_slovak_mistaken_for_another_slavic_language_is_heard_as_slovak(monkeypatch, mistaken):
+    forms = _whisper(monkeypatch, (mistaken, "jak se řekne obchod", -0.3),
+                     {"sk": ("slovak", "ako sa povie obchod", -0.4)})
+    assert _hear() == {"text": "ako sa povie obchod", "language": "sk"}
+    assert [f.get("language") for f in forms] == [None, "sk"]
+
+
+def test_accented_english_mistaken_for_a_random_language_is_heard_as_english(monkeypatch):
+    _whisper(monkeypatch, ("welsh", "Ai laic ti", -0.9), {"en": ("english", "I like tea", -0.5)})
+    assert _hear() == {"text": "I like tea", "language": "en"}
+
+
+def test_sure_transcript_in_an_expected_language_costs_one_request(monkeypatch):
+    forms = _whisper(monkeypatch, ("english", "I like tea", -0.2))
+    assert _hear() == {"text": "I like tea", "language": "en"}
+    assert len(forms) == 1 and forms[0]["model"] == "whisper-large-v3"
+
+
+@pytest.mark.parametrize("heard, slovak, result", [
+    (("english", "A co sa pove", -1.1), ("slovak", "ako sa povie", -0.3), {"text": "ako sa povie", "language": "sk"}),
+    (("english", "I like tea", -0.8), ("slovak", "aj lajk ty", -1.4), {"text": "I like tea", "language": "en"}),
+])
+def test_unsure_transcript_tries_the_other_language_and_keeps_the_better(monkeypatch, heard, slovak, result):
+    _whisper(monkeypatch, heard, {"sk": slovak})
+    assert _hear() == result
+
+
+def test_failed_retry_keeps_the_first_transcript(monkeypatch):
+    _whisper(monkeypatch, ("czech", "jak se máš", -0.3), status={"forced": 429})
+    assert _hear() == {"text": "jak se máš", "language": "cs"}
+
+
+def test_whisper_quota_falls_to_the_other_model(monkeypatch):
+    forms = _whisper(monkeypatch, ("english", "Hi", -0.2), status={"whisper-large-v3": 429})
+    assert _hear() == {"text": "Hi", "language": "en"}
+    assert [f["model"] for f in forms] == ["whisper-large-v3", "whisper-large-v3-turbo"]
+
+
+def test_transcribe_passes_only_known_languages(client, db_factory, ai, monkeypatch):
+    _register_and_login(client, "tutor-stt-lang@example.com", db_factory=db_factory)
+    seen = []
+
+    async def _fake(data, mime, languages):
+        seen.append(languages)
+        return {"text": "ahoj", "language": "sk"}
+
+    monkeypatch.setattr(svc, "transcribe_audio", _fake)
+    for query in ("?languages=en,sk", "?languages=xx,sk", ""):
+        client.post("/api/v1/tutor/transcribe" + query, content=b"a", headers={"Content-Type": "audio/ogg"})
+    assert seen == [("en", "sk"), ("sk",), ()]

@@ -604,12 +604,19 @@ AUDIO_MIME_EXT = {
 # ~3 MB = viac než minúta reči v opus; strop chráni server aj kvótu.
 TUTOR_AUDIO_MAX_BYTES = 3 * 1024 * 1024
 GROQ_STT_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
-GROQ_STT_MODEL_DEFAULT = "whisper-large-v3-turbo"
+# Turbo je rýchlejší, ale v menších jazykoch a pri prízvuku sa mýli viac.
+GROQ_STT_MODEL_DEFAULT = "whisper-large-v3"
+GROQ_STT_MODELS = ("whisper-large-v3", "whisper-large-v3-turbo")
 # Whisper vracia názov jazyka, appka pracuje s kódmi.
 _WHISPER_LANGUAGES = {
     "english": "en", "slovak": "sk", "czech": "cs", "german": "de",
     "french": "fr", "spanish": "es", "italian": "it",
+    "polish": "pl", "croatian": "hr", "slovenian": "sl", "serbian": "sr", "bosnian": "bs",
+    "ukrainian": "uk", "russian": "ru", "bulgarian": "bg", "macedonian": "mk",
 }
+_SLAVIC = frozenset(("sk", "cs", "pl", "hr", "sl", "sr", "bs", "uk", "ru", "bg", "mk"))
+# Priemerný logaritmus pravdepodobnosti; istý prepis má okolo -0,1 až -0,3.
+_STT_UNSURE = -0.7
 # Segment, o ktorom Whisper hovorí „asi tu nikto nehovorí", je typicky
 # vymyslená fráza z ticha („Thank you.", „Ďakujem za pozornosť.") — zahodíme ho.
 _NO_SPEECH_PROB_MAX = 0.6
@@ -631,41 +638,80 @@ def _language_code(value: Any) -> Optional[str]:
     return _WHISPER_LANGUAGES.get(value)
 
 
-async def _transcribe_groq(data: bytes, mime: str) -> Dict[str, Optional[str]]:
-    files = {"file": (f"speech.{AUDIO_MIME_EXT[mime]}", data, mime)}
-    form = {
-        "model": os.getenv("GROQ_STT_MODEL", GROQ_STT_MODEL_DEFAULT),
-        "response_format": "verbose_json",
-        "temperature": "0",
-    }
+async def _groq_stt(data: bytes, mime: str, language: Optional[str] = None) -> Dict[str, Any]:
+    """Jeden prepis → `{text, language, confidence}`. `language` = jazyk, ktorý
+    má Whisper predpokladať; bez neho háda sám zo všetkých. Keď sa minie kvóta
+    jedného modelu, skúsi druhý (každý má vlastnú)."""
+    preferred = os.getenv("GROQ_STT_MODEL", GROQ_STT_MODEL_DEFAULT)
+    models = [preferred] + [m for m in GROQ_STT_MODELS if m != preferred]
     async with httpx.AsyncClient(timeout=30) as client:
-        resp = await client.post(
-            GROQ_STT_URL, headers={"Authorization": f"Bearer {os.getenv('GROQ_API_KEY')}"},
-            files=files, data=form,
-        )
+        for model in models:
+            form = {"model": model, "response_format": "verbose_json", "temperature": "0"}
+            if language:
+                form["language"] = language
+            resp = await client.post(
+                GROQ_STT_URL, headers={"Authorization": f"Bearer {os.getenv('GROQ_API_KEY')}"},
+                files={"file": (f"speech.{AUDIO_MIME_EXT[mime]}", data, mime)}, data=form,
+            )
+            if resp.status_code not in (404, 429):
+                break
     if resp.status_code == 429:
         # Spoločný typ pre „vyťažené" — router z neho spraví 429, nech si to klient zopakuje.
         raise GeminiRateLimited("Groq transcription rate-limited")
     resp.raise_for_status()
     body = resp.json()
-    segments = body.get("segments")
-    if isinstance(segments, list) and segments:
-        text = " ".join(
-            str(s.get("text") or "").strip() for s in segments
-            if isinstance(s, dict) and float(s.get("no_speech_prob") or 0) <= _NO_SPEECH_PROB_MAX
-        )
-    else:
-        text = str(body.get("text") or "")
-    return {"text": " ".join(text.split()), "language": _language_code(body.get("language"))}
+    text, confidence = str(body.get("text") or ""), 0.0
+    segments = [s for s in (body.get("segments") or []) if isinstance(s, dict)]
+    if segments:
+        spoken = [s for s in segments if float(s.get("no_speech_prob") or 0) <= _NO_SPEECH_PROB_MAX]
+        text = " ".join(str(s.get("text") or "").strip() for s in spoken)
+        if spoken:
+            confidence = sum(float(s.get("avg_logprob") or 0) for s in spoken) / len(spoken)
+    return {"text": " ".join(text.split()), "confidence": confidence,
+            "language": language or _language_code(body.get("language"))}
 
 
-async def _transcribe_gemini(data: bytes, mime: str) -> Dict[str, Optional[str]]:
+async def _transcribe_groq(data: bytes, mime: str, languages: Tuple[str, ...] = ()) -> Dict[str, Optional[str]]:
+    """Prepis v jednom z `languages` (učený jazyk, materinský jazyk).
+
+    Whisper krátku slovenskú vetu často vyhlási za češtinu, poľštinu či
+    chorvátčinu a prepíše ju ich pravopisom. Iný jazyk než tie dva v rozhovore
+    nečakáme, preto sa vtedy prepíše znova s určeným jazykom. Druhý jazyk sa
+    skúsi aj vtedy, keď si Whisper prepisom sám nie je istý."""
+    first = await _groq_stt(data, mime)
+    result = first
+    if languages and first["text"]:
+        target, native = languages[0], languages[-1]
+        if first["language"] not in languages:
+            slavic = first["language"] in _SLAVIC and native in _SLAVIC
+            retry = native if slavic else target
+        elif first["confidence"] < _STT_UNSURE and target != native:
+            retry = native if first["language"] == target else target
+        else:
+            retry = None
+        if retry:
+            try:
+                second = await _groq_stt(data, mime, retry)
+            except Exception as exc:   # vrátane kvóty: prvý prepis je lepší než chyba
+                logger.warning("Tutor transcription retry failed: %r", exc)
+            else:
+                expected = first["language"] in languages
+                if second["text"] and (not expected or second["confidence"] > first["confidence"]):
+                    result = second
+    # Bez textu: z logov sa dá zistiť, prečo Lexi počula iný jazyk.
+    logger.info("Tutor STT: heard %s (%.2f), used %s (%.2f), %d bytes", first["language"], first["confidence"],
+                result["language"], result["confidence"], len(data))
+    return {"text": result["text"], "language": result["language"]}
+
+
+async def _transcribe_gemini(data: bytes, mime: str, languages: Tuple[str, ...] = ()) -> Dict[str, Optional[str]]:
+    only = f" The speaker uses only: {', '.join(_lang(code) for code in languages)}." if languages else ""
     model = default_gemini_model()
     url = f"{GEMINI_BASE_URL_V1BETA}/models/{model}:generateContent?key={os.getenv('GEMINI_API_KEY')}"
     payload = {
         "contents": [{"role": "user", "parts": [
             {"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode("ascii")}},
-            {"text": _GEMINI_STT_PROMPT},
+            {"text": _GEMINI_STT_PROMPT + only},
         ]}],
         "generationConfig": gemini_generation_config(model, {"temperature": 0, "responseMimeType": "application/json"}),
     }
@@ -685,8 +731,9 @@ def can_transcribe() -> bool:
     return bool(os.getenv("GROQ_API_KEY") or os.getenv("GEMINI_API_KEY"))
 
 
-async def transcribe_audio(data: bytes, mime: str) -> Dict[str, Optional[str]]:
-    """Nahrávka → `{text, language}`. Groq Whisper (rýchly, sám rozpozná jazyk),
+async def transcribe_audio(data: bytes, mime: str, languages: Tuple[str, ...] = ()) -> Dict[str, Optional[str]]:
+    """Nahrávka → `{text, language}`. `languages` = jazyky, ktorými človek môže
+    hovoriť (učený, materinský). Groq Whisper (rýchly, sám rozpozná jazyk),
     pri výpadku Gemini. Prázdny text = nikto nehovoril, to nie je chyba.
     Nahrávku nikde neukladáme."""
     calls = []
@@ -697,7 +744,7 @@ async def transcribe_audio(data: bytes, mime: str) -> Dict[str, Optional[str]]:
     rate_limited = False
     for name, call in calls:
         try:
-            return await call(data, mime)
+            return await call(data, mime, languages)
         except GeminiRateLimited:
             rate_limited = True
             logger.warning("Tutor transcription rate-limited (%s)", name)

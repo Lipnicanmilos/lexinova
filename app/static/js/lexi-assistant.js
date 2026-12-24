@@ -284,7 +284,8 @@
         setBusy(true);
         setAvatar('thinking');
         show(t('transcribing'));
-        fetch('/api/v1/tutor/transcribe', {
+        // Pokyny sú po slovensky alebo anglicky, iný jazyk by bol len omyl prepisu.
+        fetch('/api/v1/tutor/transcribe?languages=en,sk', {
             method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': blob.type }, body: blob,
         }).then(function (res) {
             return res.json().catch(function () { return {}; }).then(function (data) {
