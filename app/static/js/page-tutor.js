@@ -95,6 +95,7 @@
         // Zvyšuje sa pri každom začatí aj prerušení reči — dobehnutá stará reč
         // tak nezmení stav avatara ani nezapne mikrofón.
         speechTurn: 0,
+        replying: Promise.resolve(),  // odpoveď, ktorá ešte prichádza
         voiceErrors: 0,  // chyby prepisu a odpovede za sebou
         // Jednoduchý rozhovor bez PLUS: lístok od servera a história správ.
         lite: false,
@@ -194,6 +195,7 @@
         opts.credentials = 'same-origin';
         return fetch(API + path, opts).then(function (res) {
             if (res.status === 401) { window.location.href = '/login'; throw new Error('401'); }
+            if (opts.stream && res.ok) return res;
             return res.json().catch(function () { return {}; }).then(function (body) {
                 if (!res.ok) {
                     var detail = body && body.detail;
@@ -204,6 +206,34 @@
                 }
                 return body;
             });
+        });
+    }
+
+    /* Odpoveď po vetách (SSE cez POST, na to EventSource nestačí). `onEvent`
+       dostáva opravu a vety; promise vráti udalosť `done`. */
+    function apiStream(path, options, onEvent) {
+        return api(path, Object.assign({ stream: true }, options)).then(function (res) {
+            var reader = res.body.getReader();
+            var decoder = new TextDecoder();
+            var buffer = '', done = null;
+            function take() {
+                var end;
+                while ((end = buffer.indexOf('\n\n')) !== -1) {
+                    var event = JSON.parse(buffer.slice(0, end).replace(/^data: /, ''));
+                    buffer = buffer.slice(end + 2);
+                    if (event.type === 'error') throw new Error(event.detail || t('netError'));
+                    if (event.type === 'done') done = event; else onEvent(event);
+                }
+            }
+            function read() {
+                return reader.read().then(function (chunk) {
+                    if (chunk.value) { buffer += decoder.decode(chunk.value, { stream: true }); take(); }
+                    if (done) return done;
+                    if (chunk.done) throw new Error(t('netError'));
+                    return read();
+                });
+            }
+            return read();
         });
     }
 
@@ -305,38 +335,56 @@
     // Začiatočník potrebuje pomalšiu reč; od B2 hovorí Lexi bežným tempom.
     var RATE_BY_LEVEL = { A1: 0.8, A2: 0.87, B1: 0.94 };
 
-    function speakPart(text, locale, rate, turn) {
-        return LexiSpeech.chunks(text).reduce(function (before, part) {
-            return before.then(function () {
-                if (turn !== state.speechTurn) return;
-                resetLip();
-                var onBoundary = reduceMotion ? null : function (event) { onWord(event, part); };
-                return LexiSpeech.speakAsync(part, locale, rate, onBoundary);
-            });
-        }, Promise.resolve());
-    }
-
-    /* Prečíta odpoveď a po nej pomoc po slovensky (iným hlasom). Ak reč prerušíš
-       (skočíš do nej), `speechTurn` sa zmení a zvyšok sa už nevykoná. */
-    function say(text, help) {
-        if (!window.LexiSpeech || !LexiSpeech.available || !text) return Promise.resolve();
+    /* Reč, do ktorej sa vety pridávajú postupne, ako ich server posiela. `end`
+       prečíta pomoc po slovensky (iným hlasom) a vráti promise, ktorý dobehne po
+       poslednej vete. Ak reč prerušíš (skočíš do nej), `speechTurn` sa zmení
+       a zvyšok sa už neprečíta. */
+    function openSpeech() {
         LexiSpeech.cancel();
         resetLip();
         var turn = ++state.speechTurn;
-        setAvatar('speaking', t('speaking'));
-        if (mic.phase === 'paused') mic.phase = 'watch';
-        return speakPart(text, LexiSpeech.toLocale(state.languageFrom, 'en-US'), RATE_BY_LEVEL[state.level] || 1, turn).then(function () {
-            if (turn !== state.speechTurn || !help) return;
-            var nativeLocale = LexiSpeech.toLocale(state.languageTo, 'sk-SK');
-            if (!LexiSpeech.hasVoiceFor(nativeLocale)) return;
-            resetLip();
-            return speakPart(help, nativeLocale, 1, turn);
-        }).then(function () {
-            if (turn !== state.speechTurn) return;
-            resetLip();
-            if (mic.phase === 'watch') mic.phase = 'paused';
-            setAvatar('idle', t('yourTurn'));
-        });
+        var chain = Promise.resolve();
+        var started = false;
+        var rate = RATE_BY_LEVEL[state.level] || 1;
+        function queue(text, locale, speed) {
+            LexiSpeech.chunks(text).forEach(function (part) {
+                chain = chain.then(function () {
+                    if (turn !== state.speechTurn) return;
+                    resetLip();
+                    var onBoundary = reduceMotion ? null : function (event) { onWord(event, part); };
+                    return LexiSpeech.speakAsync(part, locale, speed, onBoundary);
+                });
+            });
+        }
+        return {
+            turn: turn,
+            push: function (text) {
+                if (turn !== state.speechTurn) return;
+                if (!started) {
+                    started = true;
+                    setAvatar('speaking', t('speaking'));
+                    if (mic.phase === 'paused') mic.phase = 'watch';
+                }
+                queue(text, LexiSpeech.toLocale(state.languageFrom, 'en-US'), rate);
+            },
+            end: function (help) {
+                var nativeLocale = LexiSpeech.toLocale(state.languageTo, 'sk-SK');
+                if (help && LexiSpeech.hasVoiceFor(nativeLocale)) queue(help, nativeLocale, 1);
+                return chain.then(function () {
+                    if (turn !== state.speechTurn) return;
+                    resetLip();
+                    if (mic.phase === 'watch') mic.phase = 'paused';
+                    setAvatar('idle', t('yourTurn'));
+                });
+            },
+        };
+    }
+
+    function say(text, help) {
+        if (!window.LexiSpeech || !LexiSpeech.available || !text) return Promise.resolve();
+        var speech = openSpeech();
+        speech.push(text);
+        return speech.end(help);
     }
 
     function continuous() { return $('handsFreeToggle').checked && canRecord && !state.lite; }
@@ -359,21 +407,67 @@
         setAvatar('idle', t('yourTurn'));
     }
 
+    /* Po odpovedi: nálada sa ustáli a v plynulom rozhovore sa začne počúvať. */
+    function afterReply(spoken, mood) {
+        var turn = state.speechTurn;
+        return spoken.then(function () {
+            if (mood !== 'neutral') setMood(mood, 3500);
+            // Skočil do reči → už sa nahráva, netreba nič zapínať.
+            if (mic.phase === 'armed' || mic.phase === 'speech') return;
+            if (state.speechTurn !== turn) return;
+            if (canGoOn()) listen();
+        });
+    }
+
     function respond(text, correction, help) {
         addBubble('assistant', text, correction, help);
         var mood = moodFor(text, correction);
         setMood(mood);
-        var settle = function () { if (mood !== 'neutral') setMood(mood, 3500); };
-        var turn = state.speechTurn;
-        var spoken = $('voiceToggle').checked ? say(text, help) : Promise.resolve();
-        if (!$('voiceToggle').checked) setAvatar('idle', t('yourTurn'));
-        return spoken.then(function () {
-            settle();
-            // Skočil do reči → už sa nahráva, netreba nič zapínať.
-            if (mic.phase === 'armed' || mic.phase === 'speech') return;
-            if (state.speechTurn !== turn + ($('voiceToggle').checked ? 1 : 0)) return;
-            if (canGoOn()) listen();
-        });
+        if ($('voiceToggle').checked) return afterReply(say(text, help), mood);
+        setAvatar('idle', t('yourTurn'));
+        return afterReply(Promise.resolve(), mood);
+    }
+
+    /* Odpoveď, ktorá prichádza po vetách: každú hneď ukáže aj prečíta. Bublina
+       sa pri ďalšej vete vymení za dlhšiu. `drop` odpoveď zahodí (chyba). */
+    function openReply() {
+        var speech = $('voiceToggle').checked && window.LexiSpeech && LexiSpeech.available ? openSpeech() : null;
+        var before = chatLog.childNodes.length;
+        var text = '', correction = null;
+        function clear() { while (chatLog.childNodes.length > before) chatLog.lastChild.remove(); }
+        return {
+            correction: function (value) { correction = value; },
+            sentence: function (value) {
+                text += (text ? ' ' : '') + value;
+                clear();
+                addBubble('assistant', text, correction);
+                setMood(moodFor(text, correction));
+                if (speech) speech.push(value);
+            },
+            done: function (body) {
+                clear();
+                addBubble('assistant', body.reply, body.correction, body.help);
+                var mood = moodFor(body.reply, body.correction);
+                setMood(mood);
+                if (!speech) {
+                    // Hlas je vypnutý; ak si medzitým začal hovoriť, stav nechaj tak.
+                    if (mic.phase !== 'armed' && mic.phase !== 'speech') setAvatar('idle', t('yourTurn'));
+                    return afterReply(Promise.resolve(), mood);
+                }
+                if (!text) speech.push(body.reply);
+                var spoken = speech.end(body.help);
+                // Prerušená reč: o ďalšom počúvaní už rozhodol ten, kto ju prerušil.
+                return speech.turn === state.speechTurn ? afterReply(spoken, mood) : spoken;
+            },
+            drop: function () {
+                clear();
+                if (!speech || speech.turn !== state.speechTurn) return;
+                state.speechTurn++;
+                LexiSpeech.cancel();
+                resetLip();
+                if (mic.phase === 'watch') mic.phase = 'paused';
+            },
+        };
     }
 
     /* ── hlas dnu: nahrávka → /transcribe (Whisper) ──
@@ -384,18 +478,21 @@
     var VAD = {
         frameMs: 50,
         startMs: 150,        // toľko hlasitej reči za sebou = začal hovoriť
-        endSilenceMs: 1100,  // toľko ticha po reči = dohovoril
+        // Toľko ticha po reči = dohovoril. Začiatočník hľadá slová dlhšie; pri
+        // kratšom tichu by mu Lexi skákala do reči.
+        endSilenceMs: { A1: 1200, A2: 1000, B1: 850 },
+        endSilenceDefaultMs: 750,
         maxMs: 30000,        // najdlhšia nahrávka
         idleRestartMs: 15000, // nahrávka bez reči sa zahodí a začne nová (nech nerastie)
         bargeMs: 350,        // toľko hlasitej reči počas Lexi = skáčeš jej do reči
         // O toľko mešká zvuk, z ktorého sa nahráva skočenie do reči: nahrávka tak
-        // obsahuje aj začiatok vety spred `bargeMs`. Musí byť pod `endSilenceMs`.
+        // obsahuje aj začiatok vety spred `bargeMs`. Musí byť kratšie než ticho na konci.
         preRollMs: 500,
     };
     var mic = {
         phase: 'off', stream: null, delayed: null, preRoll: false, ctx: null, analyser: null, buf: null, timer: 0,
         recorder: null, chunks: [], noise: 0.006, echo: 0, loudMs: 0, quietMs: 0,
-        heard: false, startedAt: 0,
+        heard: false, startedAt: 0, finishing: false,
     };
 
     function showVoiceHint(text) {
@@ -473,7 +570,7 @@
             }
         } else if (mic.phase === 'speech') {
             mic.quietMs = r < speakThr ? mic.quietMs + VAD.frameMs : 0;
-            if (mic.quietMs >= VAD.endSilenceMs || now - mic.startedAt > VAD.maxMs) finishRecording(true);
+            if (mic.quietMs >= (VAD.endSilenceMs[state.level] || VAD.endSilenceDefaultMs) || now - mic.startedAt > VAD.maxMs) finishRecording(true);
         } else if (mic.phase === 'watch') {
             if (r < bargeThr) mic.echo = mic.echo * 0.9 + r * 0.1;
             mic.loudMs = r > bargeThr ? mic.loudMs + VAD.frameMs : 0;
@@ -526,15 +623,15 @@
         setMicButton(false);
         if (!recorder || recorder.state === 'inactive') return;
         recorder.onstop = function () {
-            if (wait) state.busy = false;
+            mic.finishing = false;
             var blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
             if (!continuous()) closeMic();
             if (send && heard && blob.size) transcribe(blob);
             else if (!state.busy) setAvatar('idle', t('yourTurn'));
         };
-        var stop = function () { try { recorder.stop(); } catch (e) { if (wait) state.busy = false; } };
+        var stop = function () { try { recorder.stop(); } catch (e) { mic.finishing = false; } };
         if (!wait) { stop(); return; }
-        state.busy = true;
+        mic.finishing = true;
         setTimeout(stop, wait);
     }
 
@@ -546,6 +643,10 @@
     }
 
     function transcribe(blob) {
+        if (state.busy) {
+            state.replying.then(function () { setTimeout(function () { if (state.sessionId) transcribe(blob); }, 50); });
+            return;
+        }
         state.busy = true;
         setAvatar('thinking', t('transcribing'));
         api('/transcribe', { method: 'POST', body: blob, headers: { 'Content-Type': blob.type } }).then(function (body) {
@@ -566,7 +667,7 @@
     /* Začni počúvať (ťuknutie na mikrofón alebo po odpovedi v plynulom režime). */
     function listen() {
         if (!canRecord) { showVoiceHint(t('noMic')); return; }
-        if (state.busy || !state.sessionId) return;
+        if (state.busy || mic.finishing || !state.sessionId) return;
         if (mic.phase === 'armed' || mic.phase === 'speech') return;
         if (window.LexiSpeech) LexiSpeech.cancel();
         state.speechTurn++;
@@ -729,17 +830,25 @@
         addBubble('user', text, null, null, spokenLang);
         setAvatar('thinking', t('thinking'));
 
-        api('/sessions/' + state.sessionId + '/messages', {
+        var reply = null;
+        var request = apiStream('/sessions/' + state.sessionId + '/messages/stream', {
             method: 'POST', body: JSON.stringify({ text: text }),
-        }).then(function (body) {
+        }, function (event) {
+            if (!reply) reply = openReply();
+            reply[event.type](event.text);
+        });
+        // Kto skočí Lexi do reči skôr, než odpoveď dopíše, počká s prepisom na jej koniec.
+        state.replying = request.catch(function () {});
+        request.then(function (body) {
             state.messagesLeft = body.messages_left;
             state.messagesLeftToday = body.messages_left_today;
             state.voiceErrors = 0;
             updateLeft();
             state.busy = false;
-            return respond(body.reply, body.correction, body.help);
+            return (reply || openReply()).done(body);
         }).catch(function (err) {
             state.busy = false;
+            if (reply) reply.drop();
             // Neodoslaná správa sa vráti do poľa, nech ju netreba písať znova.
             var last = chatLog.lastElementChild;
             if (last && last.classList.contains('from-user')) last.remove();
@@ -987,7 +1096,8 @@
         resetLip();
         if (mic.phase === 'watch') {
             mic.phase = 'paused';
-            if (canGoOn()) { listen(); return; }
+            // Kým odpoveď ešte prichádza, `listen` by nič nespravil.
+            if (canGoOn()) { state.replying.then(function () { setTimeout(listen, 0); }); return; }
         }
         if (mic.phase !== 'armed' && mic.phase !== 'speech' && !state.busy) setAvatar('idle', t('yourTurn'));
     });

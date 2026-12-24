@@ -6,6 +6,7 @@ len PLUS/admin, nikdy žiacky účet, a s denným stropom (kvóta Gemini je spol
 Rozhovor vedie Gemini (záloha Groq, Claude len cez TUTOR_PROVIDER); AI je všade mockovaná.
 """
 import asyncio
+import json
 from datetime import timedelta
 
 import pytest
@@ -411,7 +412,7 @@ def test_split_reply_and_clean_reply():
     assert parts["help"] == "Povedz: Can we speak Slovak? – Môžeme hovoriť po slovensky?"
     # Všetko v pomoci → bublina by ostala prázdna, radšej celá odpoveď.
     assert svc.split_reply("ⓘ Len pomoc")["reply"] == "ⓘ Len pomoc"
-    assert svc._clean_reply("**Hello** _there_") == "Hello there"
+    assert svc.clean_reply("**Hello** _there_") == "Hello there"
 
 
 def test_instructions_allow_native_help_and_list_focus_words():
@@ -868,3 +869,191 @@ def test_slow_lazy_summary_does_not_hold_the_greeting(client, db_factory, ai, mo
         assert session.ended_at is not None and not session.summary
     finally:
         db.close()
+
+
+# ── odpoveď po vetách ──────────────────────────────────────────────────────
+
+def _split(pieces):
+    splitter = svc.ReplySplitter()
+    events = [e for piece in pieces for e in splitter.feed(piece)]
+    return events + splitter.finish()
+
+
+REPLIES = [
+    "✔ I went to the match.\nNice! Mr. Smith was there too, he said \"Wow!\" twice. Who won?",
+    "Try it: Can we speak Slovak?\nGo on.\nⓘ Povedz: Can we speak Slovak? Znamená to: môžeme po slovensky?",
+    "It costs 3.5 euros... Really cheap",
+    "One.\n\nTwo **big** words!  \n ⓘ Pomoc.",
+]
+
+
+@pytest.mark.parametrize("reply", REPLIES)
+@pytest.mark.parametrize("size", [1, 3, 7, 1000])
+def test_splitter_agrees_with_split_reply_however_the_text_arrives(reply, size):
+    events = _split([reply[i:i + size] for i in range(0, len(reply), size)])
+    parts = svc.split_reply(svc.clean_reply(reply))
+    assert " ".join(t for k, t in events if k == "sentence").split() == parts["reply"].split()
+    assert [t for k, t in events if k == "correction"] == ([parts["correction"]] if parts["correction"] else [])
+
+
+def test_splitter_gives_the_first_sentence_before_the_rest_arrives():
+    splitter = svc.ReplySplitter()
+    assert splitter.feed("Oh, nice") == []
+    assert splitter.feed("! I love") == [("sentence", "Oh, nice!")]
+    assert splitter.complete_part() == "Oh, nice!"
+
+
+def _stream(client, session_id, text):
+    res = client.post(f"/api/v1/tutor/sessions/{session_id}/messages/stream", json={"text": text})
+    events = [json.loads(block[6:]) for block in res.text.split("\n\n") if block.startswith("data: ")]
+    return res, events
+
+
+def _fake_stream(monkeypatch, pieces, seen=None):
+    async def _pieces(**kwargs):
+        if seen is not None:
+            seen.append(kwargs)
+        for piece in pieces:
+            if isinstance(piece, Exception):
+                raise piece
+            yield piece
+    monkeypatch.setattr(svc, "stream_reply", _pieces)
+
+
+def _stored(db_factory, session_id):
+    db = db_factory()
+    try:
+        rows = db.query(TutorMessage).filter(TutorMessage.session_id == session_id).order_by(TutorMessage.id).all()
+        return [m.text for m in rows], db.get(TutorSession, session_id).user_messages
+    finally:
+        db.close()
+
+
+def test_stream_sends_sentences_then_done_and_stores_the_reply(client, db_factory, ai, monkeypatch):
+    _register_and_login(client, "tutor-stream@example.com", db_factory=db_factory)
+    session_id = _start(client).json()["session_id"]
+    seen = []
+    _fake_stream(monkeypatch, ["✔ I went.\nNi", "ce! Who", " won?\nⓘ Kto vyhral?"], seen)
+
+    res, events = _stream(client, session_id, "I goed there")
+    assert res.status_code == 200
+    # Iný typ by GZipMiddleware komprimoval a vety by prišli naraz.
+    assert res.headers["content-type"].startswith("text/event-stream")
+    assert "content-encoding" not in res.headers
+    assert [(e["type"], e.get("text")) for e in events[:-1]] == [
+        ("correction", "I went."), ("sentence", "Nice!"), ("sentence", "Who won?")]
+    done = events[-1]
+    assert (done["type"], done["reply"], done["correction"], done["help"]) == (
+        "done", "Nice! Who won?", "I went.", "Kto vyhral?")
+    assert [m["role"] for m in seen[0]["history"]] == ["assistant", "user"]
+
+    texts, count = _stored(db_factory, session_id)
+    assert texts[1:] == ["I goed there", "✔ I went.\nNice! Who won?\nⓘ Kto vyhral?"] and count == 1
+
+
+def test_stream_error_before_first_text_is_plain_http(client, db_factory, ai, monkeypatch):
+    _register_and_login(client, "tutor-stream-err@example.com", db_factory=db_factory)
+    session_id = _start(client).json()["session_id"]
+    _fake_stream(monkeypatch, [svc.GeminiRateLimited("plno")])
+    assert _stream(client, session_id, "Hello")[0].status_code == 429
+    _fake_stream(monkeypatch, [RuntimeError("dole")])
+    assert _stream(client, session_id, "Hello")[0].status_code == 502
+    assert _stored(db_factory, session_id)[1] == 0
+
+
+def test_broken_stream_keeps_what_was_already_said(client, db_factory, ai, monkeypatch):
+    _register_and_login(client, "tutor-stream-cut@example.com", db_factory=db_factory)
+    session_id = _start(client).json()["session_id"]
+    _fake_stream(monkeypatch, ["I like tea. And you kn", RuntimeError("spadlo")])
+    events = _stream(client, session_id, "Hello")[1]
+    assert events[-1]["type"] == "done" and events[-1]["reply"] == "I like tea."
+
+    # Nezaznela ani jedna veta → chyba a nič sa neuloží.
+    _fake_stream(monkeypatch, ["And you kn", RuntimeError("spadlo")])
+    assert _stream(client, session_id, "Hello")[1][-1]["type"] == "error"
+    assert _stored(db_factory, session_id)[1] == 1
+
+
+def test_stream_respects_daily_limit_and_owner(client, db_factory, ai, monkeypatch):
+    monkeypatch.setenv("TUTOR_DAILY_MESSAGES", "1")
+    _register_and_login(client, "tutor-stream-lim@example.com", db_factory=db_factory)
+    session_id = _start(client).json()["session_id"]
+    _fake_stream(monkeypatch, ["Hi."])
+    assert _stream(client, session_id, "One")[1][-1]["messages_left_today"] == 0
+    assert _stream(client, session_id, "Two")[0].status_code == 429
+    client.post("/api/v1/logout")
+    _register_and_login(client, "tutor-stream-other@example.com", db_factory=db_factory)
+    assert _stream(client, session_id, "Hi")[0].status_code == 404
+
+
+def test_slow_memory_search_does_not_hold_the_reply(client, db_factory, ai, monkeypatch):
+    from app.routers import tutor as router
+    _register_and_login(client, "tutor-slowmem@example.com", db_factory=db_factory)
+    session_id = _start(client).json()["session_id"]
+    asked = []
+
+    async def _slow(text, **kwargs):
+        asked.append(text)
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(svc, "embed_text", _slow)
+    monkeypatch.setattr(router, "MEMORY_SEARCH_TIMEOUT_S", 0.05)
+    assert _say(client, session_id, "Did you watch the match?").status_code == 200
+    assert _say(client, session_id, "Yes, really").status_code == 200
+    assert asked == ["Did you watch the match?"]   # krátka správa sa nehľadá
+
+
+def test_stream_falls_back_when_gemini_is_slow_or_down(monkeypatch):
+    monkeypatch.setenv("TUTOR_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setenv("GROQ_API_KEY", "x")
+    monkeypatch.setattr(svc, "STREAM_HEAD_START_S", 0.05)
+
+    async def _collect():
+        return [p async for p in svc.stream_reply(instructions="i", notes="n", history=[])]
+
+    def _gemini(delay=0, error=None):
+        async def _provider(provider, **kwargs):
+            if provider == "groq":
+                yield "From Groq."
+                return
+            await asyncio.sleep(delay)
+            if error:
+                raise error
+            yield "From "
+            yield "Gemini."
+        return _provider
+
+    monkeypatch.setattr(svc, "_stream_provider", _gemini())
+    assert asyncio.run(_collect()) == ["From ", "Gemini."]
+    monkeypatch.setattr(svc, "_stream_provider", _gemini(delay=5))
+    assert asyncio.run(_collect()) == ["From Groq."]
+    monkeypatch.setattr(svc, "_stream_provider", _gemini(error=svc.GeminiRateLimited("plno")))
+    assert asyncio.run(_collect()) == ["From Groq."]
+
+
+def test_gemini_stream_parses_sse_and_tries_the_next_model(monkeypatch):
+    import httpx
+    from app.services import ai_chat_service
+    urls = []
+
+    def _handler(request):
+        urls.append(str(request.url))
+        if len(urls) == 1:
+            return httpx.Response(429, json={})
+        if len(urls) == 2:
+            return httpx.Response(400, json={})   # nepozná thinkingConfig
+        chunk = lambda text, **extra: "data: " + json.dumps(
+            {"candidates": [{"content": {"parts": [{"text": text, **extra}]}}]}) + "\r\n\r\n"
+        return httpx.Response(200, text=chunk("hmm", thought=True) + chunk("Ahoj, ") + chunk("Miloš."))
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(ai_chat_service.httpx, "AsyncClient",
+                        lambda **kw: real(transport=httpx.MockTransport(_handler), **kw))
+
+    async def _collect():
+        return [p async for p in ai_chat_service.stream_gemini(
+            api_key="k", model="gemini-3.5-flash-lite", system_prompt="s", messages=[], timeout_s=5)]
+
+    assert asyncio.run(_collect()) == ["Ahoj, ", "Miloš."]
+    assert len(urls) == 3 and "gemini-3.5-flash-lite:streamGenerateContent?alt=sse" in urls[0]

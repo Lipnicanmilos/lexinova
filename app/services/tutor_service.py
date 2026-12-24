@@ -18,11 +18,12 @@ platí zvlášť, predplatné Claude Pro ho nepokrýva. Vektory robí vždy Gemi
 (Claude embedding model nemá). Embedding je best effort: keď zlyhá, spomienka sa
 uloží bez vektora a rozhovor ide ďalej len s profilom a poslednými súhrnmi.
 """
+import asyncio
 import base64
 import math
 import os
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
 import anthropic
 import httpx
@@ -273,7 +274,7 @@ def _to_claude_messages(history: List[dict], opening_turn: str) -> List[dict]:
     return messages
 
 
-def _clean_reply(text: Any) -> str:
+def clean_reply(text: Any) -> str:
     if not isinstance(text, str):
         return ""
     text = text.strip()
@@ -375,7 +376,7 @@ async def _ask(**kwargs) -> str:
 async def generate_reply(*, instructions: str, notes: str, history: List[dict]) -> str:
     """Ďalšia správa tútora. `history` = správy relácie (`role`, `text`), môže byť
     prázdna (pozdrav na začiatku). Prázdna odpoveď je chyba, nie platná správa."""
-    reply = _clean_reply(await _ask(
+    reply = clean_reply(await _ask(
         system=[instructions, notes], history=history, opening_turn=_OPENING_TURN,
         json_mode=False, max_tokens=TUTOR_REPLY_MAX_TOKENS,
         claude_model=("TUTOR_MODEL", TUTOR_MODEL_DEFAULT), gemini_model=reply_gemini_model(),
@@ -383,6 +384,131 @@ async def generate_reply(*, instructions: str, notes: str, history: List[dict]) 
     if not reply:
         raise RuntimeError("Tutor: AI returned an empty reply")
     return reply
+
+
+# Prvý kúsok odpovede má zdravý Gemini do pár sekúnd; dlhší náskok než pri celej
+# odpovedi netreba, človek zatiaľ počúva ticho.
+STREAM_HEAD_START_S = 4.0
+# Najdlhšia prestávka uprostred odpovede, potom sa použije, čo už prišlo.
+STREAM_STALL_S = 10.0
+
+
+async def _stream_provider(provider: str, *, system: List[str], history: List[dict]) -> AsyncIterator[str]:
+    """Gemini píše po kúskoch. Ostatní dajú celú odpoveď naraz (Groq je záloha a
+    krátku odpoveď má hotovú skôr, než by ju Gemini dopísal)."""
+    if provider == "gemini":
+        async for piece in ai_chat_service.stream_gemini(
+            api_key=os.getenv("GEMINI_API_KEY"), model=reply_gemini_model(),
+            system_prompt="\n\n".join(system), messages=history, timeout_s=45,
+            opening_turn=_OPENING_TURN, generation_config={"temperature": 0.7},
+        ):
+            yield piece
+        return
+    yield await _ask_provider(
+        provider, system=system, history=history, opening_turn=_OPENING_TURN,
+        json_mode=False, max_tokens=TUTOR_REPLY_MAX_TOKENS,
+        claude_model=("TUTOR_MODEL", TUTOR_MODEL_DEFAULT), gemini_model=reply_gemini_model(),
+    )
+
+
+async def stream_reply(*, instructions: str, notes: str, history: List[dict]) -> AsyncIterator[str]:
+    """Odpoveď tútora po kúskoch. Vyhráva AI, ktorá prvá pošle neprázdny text;
+    chyby pred ním sú rovnaké ako pri `generate_reply`."""
+    async def first_piece(provider: str) -> Tuple[str, AsyncIterator[str]]:
+        pieces = _stream_provider(provider, system=[instructions, notes], history=history)
+        text = ""
+        async for piece in pieces:
+            text += piece
+            if text.strip():
+                break
+        return text, pieces
+
+    winner, rate_limited = await first_answer(
+        provider_chain(), first_piece, what="Tutor stream", head_start=STREAM_HEAD_START_S,
+        usable=lambda answer: bool(answer[0].strip()),
+    )
+    if winner is None:
+        if rate_limited:
+            raise GeminiRateLimited("Tutor: all providers are rate-limited")
+        raise RuntimeError("Tutor: no provider answered")
+    text, pieces = winner
+    try:
+        yield text
+        while True:
+            try:
+                piece = await asyncio.wait_for(anext(pieces), STREAM_STALL_S)
+            except StopAsyncIteration:
+                return
+            yield piece
+    finally:
+        await pieces.aclose()
+
+
+# Koniec vety: interpunkcia (aj s úvodzovkou) a za ňou medzera, alebo nový riadok.
+_SENTENCE_END = re.compile(r"[.!?…]+[\"'”“»)]*(?=\s)|\n")
+_ABBREVIATION = re.compile(r"(^|\s)(mr|mrs|ms|dr|st|prof|hr|fr|sr|sra|sig|vs|etc)\.$", re.IGNORECASE)
+
+
+class ReplySplitter:
+    """Z kúskov odpovede skladá celé vety, aby ich klient čítal hneď.
+
+    `feed()` a `finish()` vracajú udalosti `("correction", text)` a
+    `("sentence", text)`. Riadok s pomocou („ⓘ …") sa vynechá: číta sa až po
+    celej odpovedi. Čo je oprava a čo pomoc, určuje nakoniec `split_reply`."""
+
+    def __init__(self) -> None:
+        self.raw = ""      # všetko, čo prišlo
+        self._rest = ""    # ešte nespracovaný koniec
+        self._line_start = True
+        self._first_line = True
+
+    def feed(self, piece: str) -> List[Tuple[str, str]]:
+        self.raw += piece
+        self._rest += piece
+        return self._take(final=False)
+
+    def finish(self) -> List[Tuple[str, str]]:
+        return self._take(final=True)
+
+    def complete_part(self) -> str:
+        """Odpoveď po poslednú celú vetu — keď sa spojenie s AI preruší."""
+        return self.raw[: len(self.raw) - len(self._rest)].strip()
+
+    def _take(self, *, final: bool) -> List[Tuple[str, str]]:
+        events: List[Tuple[str, str]] = []
+        while True:
+            if self._line_start:
+                self._rest = self._rest.lstrip()
+            if not self._rest:
+                return events
+            marked = self._line_start and (
+                self._rest[0] == "ⓘ" or (self._first_line and self._rest[0] == "✔"))
+            if marked:
+                line, newline, rest = self._rest.partition("\n")
+                if not newline and not final:
+                    return events
+                if line[0] == "✔" and newline:
+                    events.append(("correction", clean_reply(line.lstrip("✔"))))
+                self._rest, self._first_line = rest, False
+                continue
+            cut = self._sentence_length(final)
+            if cut is None:
+                self._line_start = False
+                return events
+            sentence = clean_reply(self._rest[:cut])
+            self._rest = self._rest[cut:]
+            self._line_start = self._rest.lstrip(" ").startswith("\n") or sentence == ""
+            self._first_line = False
+            if sentence:
+                events.append(("sentence", sentence))
+
+    def _sentence_length(self, final: bool) -> Optional[int]:
+        for match in _SENTENCE_END.finditer(self._rest):
+            if match.group() == "\n":
+                return match.start() if match.start() else match.end()
+            if not _ABBREVIATION.search(self._rest[: match.end()]):
+                return match.end()
+        return len(self._rest) if final else None
 
 
 SUMMARY_PROMPT = """You are the memory module of a language tutor. Below is one tutoring session

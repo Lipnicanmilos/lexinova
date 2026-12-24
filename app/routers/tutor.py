@@ -3,6 +3,7 @@
 - `GET  /api/v1/tutor/state`                  — prístup, profil, rozbehnutá relácia, zostatok správ
 - `POST /api/v1/tutor/sessions`               — nová relácia (staršie nezhrnuté najprv zhrnie), pozdrav tútora
 - `POST /api/v1/tutor/sessions/{id}/messages` — správa používateľa → odpoveď tútora
+- `POST /api/v1/tutor/sessions/{id}/messages/stream` — to isté po vetách (SSE), nech Lexi začne hovoriť skôr
 - `POST /api/v1/tutor/sessions/{id}/end`      — zhrnutie relácie do pamäte + nové slovíčka do sady
 - `POST /api/v1/tutor/transcribe`             — nahrávka reči → text a rozpoznaný jazyk (Whisper)
 - `DELETE /api/v1/tutor/memory`               — zabudni všetko (profil, relácie, spomienky)
@@ -19,10 +20,13 @@ vlastný strop.
 import asyncio
 import json
 import os
+import time as clock
 from datetime import datetime, time
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
+from sqlalchemy import or_
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
@@ -51,6 +55,11 @@ router = APIRouter(prefix="/api/v1/tutor", tags=["tutor"])
 TUTOR_DAILY_MESSAGES_DEFAULT = 100
 # Strop na súhrn zabudnutej relácie pri štarte — pozdrav naň čaká.
 LAZY_SUMMARY_TIMEOUT_S = 20
+# Hľadanie v starších spomienkach smie odpoveď zdržať najviac toľkoto; profil
+# a posledné súhrny idú do pokynov aj bez neho.
+MEMORY_SEARCH_TIMEOUT_S = 1.2
+# „Yes, I do." nemá podľa čoho hľadať — také správy na vektor nečakajú.
+MEMORY_SEARCH_MIN_WORDS = 4
 # Správ používateľa v jednom rozhovore. Do AI ide aj tak len posledných
 # TUTOR_HISTORY_MESSAGES, takže dlhý rozhovor nezdražuje každú správu.
 try:
@@ -134,10 +143,32 @@ def _focus(db: Session, session_id: int) -> Optional[dict]:
         .filter(TutorMessage.session_id == session_id, TutorMessage.role == FOCUS_ROLE)
         .first()
     )
-    if row is None:
-        return None
+    return None if row is None else _parse_focus(row.text)
+
+
+def _history_and_focus(db: Session, session_id: int, limit: int) -> Tuple[List[dict], Optional[dict]]:
+    """Posledné správy aj slovíčka sady jedným dotazom (každý stojí ~112 ms)."""
+    last = (
+        db.query(TutorMessage.id)
+        .filter(TutorMessage.session_id == session_id, TutorMessage.role != FOCUS_ROLE)
+        .order_by(TutorMessage.created_at.desc(), TutorMessage.id.desc())
+        .limit(limit)
+        .subquery()
+    )
+    rows = (
+        db.query(TutorMessage)
+        .filter(TutorMessage.session_id == session_id,
+                or_(TutorMessage.role == FOCUS_ROLE, TutorMessage.id.in_(db.query(last.c.id))))
+        .order_by(TutorMessage.created_at, TutorMessage.id)
+        .all()
+    )
+    focus = next((_parse_focus(m.text) for m in rows if m.role == FOCUS_ROLE), None)
+    return [{"role": m.role, "text": m.text} for m in rows if m.role != FOCUS_ROLE], focus
+
+
+def _parse_focus(text: str) -> Optional[dict]:
     try:
-        data = json.loads(row.text)
+        data = json.loads(text)
     except (TypeError, ValueError):
         return None
     return data if isinstance(data, dict) else None
@@ -384,6 +415,77 @@ async def start_session(payload: TutorStartRequest, request: Request, db: Sessio
     )
 
 
+async def _prepare_message(db: Session, user: User, session_id: int, raw_text: str) -> dict:
+    """Kontroly a podklady pre AI, spoločné pre odpoveď naraz aj po vetách.
+    Vráti `{text, used, call}`, kde `call` sú argumenty pre AI."""
+    user_id = user.id
+    session = _owned_session(db, user_id, session_id)
+    if session.ended_at is not None:
+        raise HTTPException(status_code=400, detail=_ENDED)
+    if (session.user_messages or 0) >= TUTOR_SESSION_MAX_USER_MESSAGES:
+        raise HTTPException(status_code=400, detail="Relácia je na konci. Ukonči ju a začni novú.")
+    text = raw_text.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Správa je prázdna.")
+    if len(text) > svc.TUTOR_MESSAGE_MAX_LENGTH:
+        raise HTTPException(
+            status_code=400, detail=f"Správa je príliš dlhá (najviac {svc.TUTOR_MESSAGE_MAX_LENGTH} znakov)."
+        )
+    used = _messages_today(db, user_id)
+    if used >= daily_message_limit():
+        raise HTTPException(status_code=429, detail="Na dnes je limit správ vyčerpaný. Pokračujme zajtra.")
+
+    def load():
+        return (_get_profile(db, user_id), svc.recent_summaries(db, user_id),
+                *_history_and_focus(db, session_id, svc.TUTOR_HISTORY_MESSAGES))
+
+    async def query_vector():
+        if len(text.split()) < MEMORY_SEARCH_MIN_WORDS:
+            return None
+        try:
+            return await asyncio.wait_for(svc.embed_text(text, task="RETRIEVAL_QUERY"), MEMORY_SEARCH_TIMEOUT_S)
+        except asyncio.TimeoutError:
+            logger.info("Tutor: memory search skipped, embedding took over %s s", MEMORY_SEARCH_TIMEOUT_S)
+            return None
+
+    # Databáza ide vo vlákne, aby vektor otázky vznikal súbežne s ňou.
+    (profile, summaries, history, focus), vector = await asyncio.gather(asyncio.to_thread(load), query_vector())
+    relevant = svc.find_relevant_memories(db, user_id, vector, exclude_ids={m.id for m in summaries})
+    return {
+        "text": text,
+        "used": used,
+        "call": {
+            "instructions": svc.build_instructions(profile, focus),
+            "notes": svc.build_memory_notes(profile, summaries, relevant),
+            "history": history + [{"role": "user", "text": text}],
+        },
+    }
+
+
+def _store_exchange(db: Session, user_id: int, session_id: int, prepared: dict, reply: str) -> TutorMessageResponse:
+    """Obe správy sa ukladajú až po úspešnej odpovedi — pri zlyhaní AI v histórii
+    neostane otázka bez odpovede a správa sa nezapočíta do limitu."""
+    session = db.get(TutorSession, session_id)
+    now = utcnow()
+    db.add(TutorMessage(session_id=session_id, user_id=user_id, role="user", text=prepared["text"], created_at=now))
+    db.add(TutorMessage(session_id=session_id, user_id=user_id, role="assistant", text=reply, created_at=now))
+    count = (session.user_messages or 0) + 1
+    session.user_messages = count
+    db.commit()
+
+    parts = svc.split_reply(reply)
+    return TutorMessageResponse(
+        reply=parts["reply"],
+        correction=parts["correction"],
+        help=parts["help"],
+        messages_left=max(0, TUTOR_SESSION_MAX_USER_MESSAGES - count),
+        messages_left_today=max(0, daily_message_limit() - prepared["used"] - 1),
+    )
+
+
+_NO_REPLY = "AI tútor neodpovedal. Skús to prosím znova."
+
+
 @router.post("/sessions/{session_id}/messages", response_model=TutorMessageResponse)
 @limiter.limit("200/hour")
 async def send_message(
@@ -392,59 +494,82 @@ async def send_message(
     user = get_authenticated_user(request, db)
     _require_access(user)
     user_id = user.id
-
-    session = _owned_session(db, user_id, session_id)
-    if session.ended_at is not None:
-        raise HTTPException(status_code=400, detail=_ENDED)
-    if (session.user_messages or 0) >= TUTOR_SESSION_MAX_USER_MESSAGES:
-        raise HTTPException(status_code=400, detail="Relácia je na konci. Ukonči ju a začni novú.")
-    used = _messages_today(db, user_id)
-    if used >= daily_message_limit():
-        raise HTTPException(status_code=429, detail="Na dnes je limit správ vyčerpaný. Pokračujme zajtra.")
-
-    text = payload.text.strip()
-    if not text:
-        raise HTTPException(status_code=400, detail="Správa je prázdna.")
-    if len(text) > svc.TUTOR_MESSAGE_MAX_LENGTH:
-        raise HTTPException(
-            status_code=400, detail=f"Správa je príliš dlhá (najviac {svc.TUTOR_MESSAGE_MAX_LENGTH} znakov)."
-        )
-
-    profile = _get_profile(db, user_id)
-    history = _history(db, session.id, limit=svc.TUTOR_HISTORY_MESSAGES) + [{"role": "user", "text": text}]
-
-    summaries = svc.recent_summaries(db, user_id)
-    query_vector = await svc.embed_text(text, task="RETRIEVAL_QUERY")
-    relevant = svc.find_relevant_memories(db, user_id, query_vector, exclude_ids={m.id for m in summaries})
-
+    prepared = await _prepare_message(db, user, session_id, payload.text)
     try:
-        reply = await svc.generate_reply(
-            instructions=svc.build_instructions(profile, _focus(db, session.id)),
-            notes=svc.build_memory_notes(profile, summaries, relevant),
-            history=history,
-        )
+        reply = await svc.generate_reply(**prepared["call"])
     except GeminiRateLimited:
         raise HTTPException(status_code=429, detail=_BUSY)
     except Exception:
         logger.exception("Tutor: reply failed (session %s)", session_id)
-        raise HTTPException(status_code=502, detail="AI tútor neodpovedal. Skús to prosím znova.")
+        raise HTTPException(status_code=502, detail=_NO_REPLY)
+    return _store_exchange(db, user_id, session_id, prepared, reply)
 
-    # Obe správy sa ukladajú až po úspešnej odpovedi — pri zlyhaní AI v histórii
-    # neostane otázka bez odpovede a správa sa nezapočíta do limitu.
-    now = utcnow()
-    db.add(TutorMessage(session_id=session.id, user_id=user_id, role="user", text=text, created_at=now))
-    db.add(TutorMessage(session_id=session.id, user_id=user_id, role="assistant", text=reply, created_at=now))
-    session.user_messages = (session.user_messages or 0) + 1
-    db.commit()
 
-    parts = svc.split_reply(reply)
-    return TutorMessageResponse(
-        reply=parts["reply"],
-        correction=parts["correction"],
-        help=parts["help"],
-        messages_left=max(0, TUTOR_SESSION_MAX_USER_MESSAGES - session.user_messages),
-        messages_left_today=max(0, daily_message_limit() - used - 1),
-    )
+def _event(kind: str, **data) -> str:
+    return f"data: {json.dumps({'type': kind, **data}, ensure_ascii=False)}\n\n"
+
+
+@router.post("/sessions/{session_id}/messages/stream")
+@limiter.limit("200/hour")
+async def stream_message(
+    session_id: int, payload: TutorMessageRequest, request: Request, db: Session = Depends(get_db)
+):
+    """Odpoveď po vetách, aby Lexi začala hovoriť skôr, než AI dopíše celú.
+
+    Udalosti SSE: `correction` a `sentence` (`text`), nakoniec `done` (to isté čo
+    vracia `/messages`) alebo `error` (`detail`). Kým AI nepošle prvý text, chyba
+    je obyčajný HTTP stav. `text/event-stream` GZipMiddleware nekomprimuje, inak
+    by vety čakali v jeho zásobníku."""
+    started = clock.perf_counter()
+    user = get_authenticated_user(request, db)
+    _require_access(user)
+    user_id = user.id
+    prepared = await _prepare_message(db, user, session_id, payload.text)
+    prepared_ms = (clock.perf_counter() - started) * 1000
+
+    pieces = svc.stream_reply(**prepared["call"])
+    try:
+        first = await anext(pieces)
+    except GeminiRateLimited:
+        raise HTTPException(status_code=429, detail=_BUSY)
+    except Exception:
+        logger.exception("Tutor: reply failed (session %s)", session_id)
+        raise HTTPException(status_code=502, detail=_NO_REPLY)
+    # Podľa tohto riadku v logoch sa pozná, či brzdí databáza a pamäť, alebo AI.
+    logger.info("Tutor stream: prepared in %.0f ms, first text after %.0f ms",
+                prepared_ms, (clock.perf_counter() - started) * 1000)
+
+    async def events():
+        splitter = svc.ReplySplitter()
+        try:
+            for kind, text in splitter.feed(first):
+                yield _event(kind, text=text)
+            try:
+                async for piece in pieces:
+                    for kind, text in splitter.feed(piece):
+                        yield _event(kind, text=text)
+                raw = splitter.raw
+            except Exception:
+                # Spojenie s AI spadlo uprostred: platí, čo už zaznelo.
+                logger.exception("Tutor: stream broke (session %s)", session_id)
+                raw = splitter.complete_part()
+            else:
+                for kind, text in splitter.finish():
+                    yield _event(kind, text=text)
+            reply = svc.clean_reply(raw)
+            if not reply:
+                yield _event("error", detail=_NO_REPLY)
+                return
+            done = _store_exchange(db, user_id, session_id, prepared, reply)
+            yield _event("done", **done.model_dump())
+        except Exception:
+            logger.exception("Tutor: storing the reply failed (session %s)", session_id)
+            yield _event("error", detail=_NO_REPLY)
+        finally:
+            await pieces.aclose()
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @router.post("/sessions/{session_id}/end", response_model=TutorEndResponse)

@@ -547,6 +547,7 @@ LexiNova/
 - `GET /api/v1/tutor/state` — `{available, reason?}`, profil (úroveň, jazyk, fakty, chyby, počet relácií), rozbehnutá relácia s históriou, zostatok správ na dnes
 - `POST /api/v1/tutor/sessions` — `{"level": "B1", "language_from": "en"}` (oboje voliteľné); staršie nezhrnuté relácie najprv zhrnie, potom vráti pozdrav `{session_id, reply, level, language_from, messages_left, messages_left_today}`
 - `POST /api/v1/tutor/sessions/{id}/messages` — `{"text": "..."}` → `{reply, correction, messages_left, messages_left_today}`. Históriu drží server; obe správy sa uložia až po úspešnej odpovedi
+- `POST /api/v1/tutor/sessions/{id}/messages/stream` — to isté po vetách (SSE): `correction`, `sentence`, nakoniec `done` alebo `error`; používa ho stránka Lexi, aby začala hovoriť skôr
 - `POST /api/v1/tutor/sessions/{id}/end` — zhrnutie do pamäte: súhrn + nové fakty ako spomienky s vektorom, prepis faktov/chýb/úrovne v profile, nové slovíčka do sady „AI tútor" → `{summary, words_added, level}`
 - `DELETE /api/v1/tutor/memory` — zabudni všetko (sada so slovíčkami ostáva)
 

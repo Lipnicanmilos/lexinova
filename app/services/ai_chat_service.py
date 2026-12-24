@@ -8,8 +8,9 @@ Server si rozhovor nepamätá: klient posiela celú históriu s každou správou
 Pokyny pre AI (systémový prompt) sa ale skladajú vždy tu, zo slov v databáze —
 klient ich nevidí ani nemení, takže okno sa nedá použiť ako všeobecný chatbot.
 """
+import json
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional
 
 import httpx
 
@@ -79,6 +80,17 @@ def _clean_reply(text: Any) -> str:
     return text[:CHAT_REPLY_MAX_LENGTH].strip()
 
 
+def _gemini_payload(system_prompt: str, messages: List[dict], opening_turn: str) -> Dict[str, Any]:
+    """Telo požiadavky bez `generationConfig` — ten závisí od modelu."""
+    contents = [{"role": "user", "parts": [{"text": opening_turn}]}]
+    for message in messages:
+        contents.append({
+            "role": "model" if message["role"] == "assistant" else "user",
+            "parts": [{"text": message["text"]}],
+        })
+    return {"system_instruction": {"parts": [{"text": system_prompt}]}, "contents": contents}
+
+
 async def _reply_gemini(
     *, api_key: str, model: str, system_prompt: str, messages: List[dict], timeout_s: int,
     opening_turn: str = _OPENING_TURN, generation_config: Optional[dict] = None,
@@ -90,17 +102,7 @@ async def _reply_gemini(
     Pri 429 sa predvolene ďalší model neskúša. `next_model_on_429=True` (tútor)
     skúsi ďalší: bezplatné limity Gemini platia pre každý model zvlášť, takže
     vyčerpaný flash-lite ešte neznamená vyčerpaný 2.5-flash či 2.0-flash."""
-    contents = [{"role": "user", "parts": [{"text": opening_turn}]}]
-    for message in messages:
-        contents.append({
-            "role": "model" if message["role"] == "assistant" else "user",
-            "parts": [{"text": message["text"]}],
-        })
-    payload = {
-        "system_instruction": {"parts": [{"text": system_prompt}]},
-        "contents": contents,
-        "generationConfig": generation_config or {"temperature": 0.7},
-    }
+    payload = _gemini_payload(system_prompt, messages, opening_turn)
 
     errors: list[str] = []
     rate_limited = False
@@ -139,6 +141,49 @@ async def _reply_gemini(
     if rate_limited:
         raise GeminiRateLimited(f"Gemini kvóta vyčerpaná pre všetky modely: {errors}")
     raise RuntimeError(f"Gemini chat failed. Tried: {errors}")
+
+
+async def stream_gemini(
+    *, api_key: str, model: str, system_prompt: str, messages: List[dict], timeout_s: int,
+    opening_turn: str = _OPENING_TURN, generation_config: Optional[dict] = None,
+) -> AsyncIterator[str]:
+    """To isté čo `_reply_gemini`, ale text dáva po kúskoch, ako ho model píše.
+    Ďalší model sa skúša, len kým neprišiel žiadny text."""
+    payload = _gemini_payload(system_prompt, messages, opening_turn)
+    base_config = generation_config or {"temperature": 0.7}
+    errors: list[str] = []
+    rate_limited = False
+    async with httpx.AsyncClient(timeout=timeout_s) as client:
+        for candidate_model in _candidate_gemini_models(model):
+            name = _normalize_model_for_rest(candidate_model)
+            url = f"{GEMINI_BASE_URL_V1BETA}/models/{name}:streamGenerateContent?alt=sse&key={api_key}"
+            # 400 môže znamenať, že model nepozná `thinkingConfig` — raz bez neho (ako `post_gemini`).
+            configs = [gemini_generation_config(name, base_config)]
+            if "thinkingConfig" in configs[0]:
+                configs.append(base_config)
+            for config in configs:
+                got_text = False
+                async with client.stream("POST", url, json=dict(payload, generationConfig=config)) as resp:
+                    status = resp.status_code
+                    if status == 402:
+                        raise gemini_unpaid(name)
+                    if status == 200:
+                        async for line in resp.aiter_lines():
+                            if not line.startswith("data:"):
+                                continue
+                            text = gemini_text(json.loads(line[5:]))
+                            if text:
+                                got_text = True
+                                yield text
+                if got_text:
+                    return
+                errors.append(f"{name} ({'empty' if status == 200 else status})")
+                rate_limited = rate_limited or status == 429
+                if status != 400:
+                    break
+    if rate_limited:
+        raise GeminiRateLimited(f"Gemini kvóta vyčerpaná pre všetky modely: {errors}")
+    raise RuntimeError(f"Gemini chat stream failed. Tried: {errors}")
 
 
 async def _reply_groq(
