@@ -90,6 +90,8 @@
   font-size: .97rem; line-height: 1.45; word-wrap: break-word;
 }
 .bubble-text { white-space: pre-wrap; }
+/* Slová učeného jazyka v slovenskej odpovedi. */
+.bubble-target { font-weight: 700; }
 .bubble.from-tutor { align-self: flex-start; background: var(--surface-2); border-bottom-left-radius: 6px; padding-right: 2.4rem; }
 .bubble.from-user { align-self: flex-end; background: var(--grad); color: #fff; border-bottom-right-radius: 6px; }
 

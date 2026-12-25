@@ -121,6 +121,13 @@
                         <option value="C2" id="levelC2">C2</option>
                     </select>
                 </label>
+                <label class="setup-field" id="speakField">
+                    <span data-en="Lexi speaks" data-sk="Lexi hovorí">Lexi hovorí</span>
+                    <select id="speakSelect">
+                        <option value="both" data-en="Slovak and the language I learn" data-sk="Po slovensky aj jazykom, ktorý sa učím">Po slovensky aj jazykom, ktorý sa učím</option>
+                        <option value="target" data-en="Only the language I learn" data-sk="Len jazykom, ktorý sa učím">Len jazykom, ktorý sa učím</option>
+                    </select>
+                </label>
             </div>
         </details>
     </section>
@@ -134,6 +141,10 @@
             <label class="toggle">
                 <input type="checkbox" id="voiceToggle" checked>
                 <span data-en="Read replies aloud" data-sk="Čítať odpovede nahlas">Čítať odpovede nahlas</span>
+            </label>
+            <label class="toggle" id="bothWrap">
+                <input type="checkbox" id="bothToggle" checked>
+                <span data-en="Also in Slovak" data-sk="Aj po slovensky">Aj po slovensky</span>
             </label>
             <label class="toggle" id="handsFreeWrap">
                 <input type="checkbox" id="handsFreeToggle">

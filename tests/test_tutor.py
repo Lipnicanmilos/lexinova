@@ -884,6 +884,7 @@ REPLIES = [
     "Try it: Can we speak Slovak?\nGo on.\nⓘ Povedz: Can we speak Slovak? Znamená to: môžeme po slovensky?",
     "It costs 3.5 euros... Really cheap",
     "One.\n\nTwo **big** words!  \n ⓘ Pomoc.",
+    "✔ I got wet.\nJasné! Povedz: {I got wet.} Znamená to zmokol som. {Say it.} Skús.",
 ]
 
 
@@ -1260,3 +1261,47 @@ def test_transcribe_passes_only_known_languages(client, db_factory, ai, monkeypa
     for query in ("?languages=en,sk", "?languages=xx,sk", ""):
         client.post("/api/v1/tutor/transcribe" + query, content=b"a", headers={"Content-Type": "audio/ogg"})
     assert seen == [("en", "sk"), ("sk",), ()]
+
+
+# ── rozhovor po slovensky aj učeným jazykom ────────────────────────────────
+
+def test_bilingual_instructions_follow_the_learner_and_mark_the_target_language():
+    profile = TutorProfile(user_id=1, level="A2", language_from="en", language_to="sk")
+    both = svc.build_instructions(profile, bilingual=True)
+    assert "You speak BOTH Slovak and English" in both
+    assert "Put EVERY English word" in both and "{I got wet}" in both and "{{" not in both
+    # Riadok pomoci patrí len k rozhovoru v učenom jazyku, opravy ostávajú.
+    assert "ⓘ" not in both and '"✔ "' in both
+    plain = svc.build_instructions(profile)
+    assert "BOTH" not in plain and "curly braces" not in plain
+    german = svc.build_instructions(TutorProfile(user_id=1, level="A1", language_from="de", language_to="sk"), bilingual=True)
+    assert "Slovak and German" in german and "I got wet" not in german
+
+
+def test_bilingual_can_be_switched_with_every_message(client, db_factory, ai):
+    _register_and_login(client, "tutor-both@example.com", db_factory=db_factory)
+    session_id = _start(client, bilingual=True).json()["session_id"]
+    _say(client, session_id, "Ahoj")
+    client.post(f"/api/v1/tutor/sessions/{session_id}/messages", json={"text": "Ahoj", "bilingual": True})
+    assert ["You speak BOTH" in call["instructions"] for call in ai["reply"]] == [True, False, True]
+
+
+def test_sentences_are_split_after_a_closing_brace():
+    events = _split(["Povedz: {I like tea.} Ja mám ", "rada čaj."])
+    assert [t for _, t in events] == ["Povedz: {I like tea.}", "Ja mám rada čaj."]
+
+
+def test_summary_keeps_the_level_of_a_learner_who_spoke_slovak(monkeypatch):
+    seen = {}
+
+    async def _ask(**kwargs):
+        seen.update(kwargs)
+        return '{"summary": "ok"}'
+
+    monkeypatch.setattr(svc, "_ask", _ask)
+    profile = TutorProfile(user_id=1, level="B2", language_from="en", language_to="sk")
+    asyncio.run(svc.summarize_session(profile=profile, history=[
+        {"role": "assistant", "text": "Povedz {I like tea}."}, {"role": "user", "text": "Neviem"}]))
+    prompt = seen["system"][0]
+    assert "It was B2" in prompt and "Keep B2 if they said too little in English" in prompt
+    assert "Tutor: Povedz I like tea." in prompt

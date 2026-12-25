@@ -12,6 +12,8 @@ class TutorStartRequest(BaseModel):
     language_from: Optional[str] = None
     # Relácia nad vlastnou sadou: tútor do rozhovoru zapája jej slovíčka.
     category_id: Optional[int] = None
+    # Lexi sa rozpráva po slovensky aj učeným jazykom (ten píše do {}).
+    bilingual: bool = False
 
     @field_validator("level")
     @classmethod
@@ -42,6 +44,8 @@ class TutorStartResponse(BaseModel):
 class TutorMessageRequest(BaseModel):
     # Presnú hranicu stráži endpoint (po orezaní medzier); tu len hrubá poistka.
     text: str = Field(min_length=1, max_length=TUTOR_MESSAGE_MAX_LENGTH * 2)
+    # Posiela sa s každou správou, dá sa teda prepnúť aj uprostred rozhovoru.
+    bilingual: bool = False
 
 
 class TutorMessageResponse(BaseModel):

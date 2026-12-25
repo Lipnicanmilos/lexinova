@@ -376,7 +376,7 @@ async def start_session(payload: TutorStartRequest, request: Request, db: Sessio
         old.ended_at = utcnow()
     db.commit()
 
-    instructions = svc.build_instructions(profile, focus)
+    instructions = svc.build_instructions(profile, focus, bilingual=payload.bilingual)
     notes = svc.build_memory_notes(profile, svc.recent_summaries(db, user_id), [])
     calls = [svc.generate_reply(instructions=instructions, notes=notes, history=[])]
     if open_sessions:
@@ -420,7 +420,7 @@ async def start_session(payload: TutorStartRequest, request: Request, db: Sessio
     )
 
 
-async def _prepare_message(db: Session, user: User, session_id: int, raw_text: str) -> dict:
+async def _prepare_message(db: Session, user: User, session_id: int, raw_text: str, bilingual: bool) -> dict:
     """Kontroly a podklady pre AI, spoločné pre odpoveď naraz aj po vetách.
     Vráti `{text, used, call}`, kde `call` sú argumenty pre AI."""
     user_id = user.id
@@ -460,7 +460,7 @@ async def _prepare_message(db: Session, user: User, session_id: int, raw_text: s
         "text": text,
         "used": used,
         "call": {
-            "instructions": svc.build_instructions(profile, focus),
+            "instructions": svc.build_instructions(profile, focus, bilingual=bilingual),
             "notes": svc.build_memory_notes(profile, summaries, relevant),
             "history": history + [{"role": "user", "text": text}],
         },
@@ -499,7 +499,7 @@ async def send_message(
     user = get_authenticated_user(request, db)
     _require_access(user)
     user_id = user.id
-    prepared = await _prepare_message(db, user, session_id, payload.text)
+    prepared = await _prepare_message(db, user, session_id, payload.text, payload.bilingual)
     try:
         reply = await svc.generate_reply(**prepared["call"])
     except GeminiRateLimited:
@@ -529,7 +529,7 @@ async def stream_message(
     user = get_authenticated_user(request, db)
     _require_access(user)
     user_id = user.id
-    prepared = await _prepare_message(db, user, session_id, payload.text)
+    prepared = await _prepare_message(db, user, session_id, payload.text, payload.bilingual)
     prepared_ms = (clock.perf_counter() - started) * 1000
 
     pieces = svc.stream_reply(**prepared["call"])
@@ -643,7 +643,8 @@ async def transcribe(request: Request, languages: str = "", db: Session = Depend
 
 
 @router.post("/speak")
-@limiter.limit("300/hour")
+# Dvojjazyčná odpoveď sú aj štyri kúsky (každý jazyk iným hlasom).
+@limiter.limit("1200/hour")
 async def speak(payload: TutorSpeakRequest, request: Request, db: Session = Depends(get_db)):
     """Veta → MP3. 503 = ľudský hlas nie je k dispozícii (vypnutý alebo mesačný
     strop) a klient má čítať hlasom prehliadača. Zvuk ani text neukladáme."""

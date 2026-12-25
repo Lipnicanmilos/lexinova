@@ -550,8 +550,8 @@ LexiNova/
 **AI tútor s pamäťou** (PLUS alebo admin; nikdy žiacky účet):
 
 - `GET /api/v1/tutor/state` — `{available, reason?}`, profil (úroveň, jazyk, fakty, chyby, počet relácií), rozbehnutá relácia s históriou, zostatok správ na dnes
-- `POST /api/v1/tutor/sessions` — `{"level": "B1", "language_from": "en"}` (oboje voliteľné); staršie nezhrnuté relácie najprv zhrnie, potom vráti pozdrav `{session_id, reply, level, language_from, messages_left, messages_left_today}`
-- `POST /api/v1/tutor/sessions/{id}/messages` — `{"text": "..."}` → `{reply, correction, messages_left, messages_left_today}`. Históriu drží server; obe správy sa uložia až po úspešnej odpovedi
+- `POST /api/v1/tutor/sessions` — `{"level": "B1", "language_from": "en", "bilingual": true}` (všetko voliteľné; `bilingual` = Lexi hovorí po slovensky aj učeným jazykom, ten píše do `{}` a stránka ho číta iným hlasom); staršie nezhrnuté relácie najprv zhrnie, potom vráti pozdrav `{session_id, reply, level, language_from, messages_left, messages_left_today}`
+- `POST /api/v1/tutor/sessions/{id}/messages` — `{"text": "...", "bilingual": true}` → `{reply, correction, messages_left, messages_left_today}`. Históriu drží server; obe správy sa uložia až po úspešnej odpovedi
 - `POST /api/v1/tutor/sessions/{id}/messages/stream` — to isté po vetách (SSE): `correction`, `sentence`, nakoniec `done` alebo `error`; používa ho stránka Lexi, aby začala hovoriť skôr
 - `POST /api/v1/tutor/sessions/{id}/end` — zhrnutie do pamäte: súhrn + nové fakty ako spomienky s vektorom, prepis faktov/chýb/úrovne v profile, nové slovíčka do sady „AI tútor" → `{summary, words_added, level}`
 - `POST /api/v1/tutor/speak` — `{text, language, rate}` → MP3 ľudským hlasom; 503 = vypnutý alebo minutý mesačný strop, číta prehliadač

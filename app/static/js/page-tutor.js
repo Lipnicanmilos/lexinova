@@ -52,6 +52,7 @@
             continuousOn: 'Mikrofón ostáva zapnutý. Keď začneš hovoriť, Lexi stíchne. Najlepšie to ide so slúchadlami.',
             setFocus: function (name) { return 'Rozhovor nad sadou „' + name + '“ — Lexi do neho zapojí jej slovíčka.'; },
             help: 'Po slovensky',
+            noNativeVoice: 'Tento prehliadač nemá slovenský hlas, slovenské vety preto len uvidíš. Skús Edge alebo Chrome.',
             leftLite: function (n) { return 'Zostáva ' + n + ' ' + skPlural(n, 'správa', 'správy', 'správ'); },
             overLite: 'Rozhovor je na konci. Začni nový.', newLite: 'Nový rozhovor',
         },
@@ -72,6 +73,7 @@
             continuousOn: 'The microphone stays on. When you start talking, Lexi stops. Works best with headphones.',
             setFocus: function (name) { return 'Conversation over your set “' + name + '” — Lexi will weave in its words.'; },
             help: 'In Slovak',
+            noNativeVoice: 'This browser has no Slovak voice, so Slovak sentences are only shown. Try Edge or Chrome.',
             leftLite: function (n) { return n === 1 ? '1 message left' : n + ' messages left'; },
             overLite: 'This conversation is over. Start a new one.', newLite: 'New conversation',
         },
@@ -115,7 +117,7 @@
 
     /* Nálada po odpovedi: oprava → sústredený výraz, pochvala → úsmev. `ms` = po
        koľkých milisekundách sa vráti na neutral (0 = ostane). */
-    var PRAISE = /\b(great|well done|good job|nice|excellent|perfect|awesome|wonderful|fantastic|exactly|super|toll|prima|genau|sehr gut|très bien|parfait|bravo|génial|muy bien|perfecto|excelente|genial|ottimo|perfetto|esatto)\b/i;
+    var PRAISE = /\b(výborne|skvel|presne|paráda|bravó|great|well done|good job|nice|excellent|perfect|awesome|wonderful|fantastic|exactly|super|toll|prima|genau|sehr gut|très bien|parfait|bravo|génial|muy bien|perfecto|excelente|genial|ottimo|perfetto|esatto)(?![a-z])/i;
     var moodTimer = null;
     function setMood(mood, ms) {
         clearTimeout(moodTimer);
@@ -254,7 +256,38 @@
         return { reply: rest, correction: correction, help: help || null };
     }
 
+    /* Dva jazyky v jednej odpovedi: učený jazyk píše Lexi do {zátvoriek}. Vráti
+       časti `{text, target}`; `inside` = predošlá veta zátvorku neuzavrela.
+       Odpoveď bez zátvoriek (starší rozhovor, alebo ich AI vynechala) sa odhadne. */
+    var TARGET_HINTS = {
+        en: /\b(the|you|you're|your|is|are|i'm|it's|what|how|my|and|have|did|let's|with|like|nice|this|that|it|we|can|yes)\b/i,
+        de: /\b(ich|du|ist|und|das|wie|der|die|dein|bist|hast)\b/i,
+        fr: /\b(vous|est|les|c'est|une|des|avec|bonjour|suis)\b/i,
+        es: /\b(el|que|los|muy|eres|qué|hola|tienes)\b/i,
+        it: /\b(che|sei|il|una|sono|ciao|hai|come)\b/i,
+    };
+    function isTarget(text) {
+        if (state.languageTo === 'sk' && /[ľščťžňďĺŕ]/i.test(text)) return false;
+        var hints = TARGET_HINTS[state.languageFrom];
+        return !bilingual() || !!(hints && hints.test(text));
+    }
+    function languageParts(text, inside) {
+        var parts = [];
+        var marked = inside || /[{}]/.test(text);
+        var target = !!inside;
+        String(text || '').split(/([{}])/).forEach(function (piece) {
+            if (piece === '{') target = true;
+            else if (piece === '}') target = false;
+            else if (piece) parts.push({ text: piece, target: marked ? target : isTarget(piece), marked: marked });
+        });
+        parts.inside = target;
+        return parts;
+    }
+    function plain(text) { return text ? text.replace(/[{}]/g, '') : text; }
+
     function addBubble(role, text, correction, help, spokenLang) {
+        correction = plain(correction);
+        help = plain(help);
         if (correction) {
             var fix = document.createElement('div');
             fix.className = 'bubble-correction';
@@ -268,7 +301,18 @@
         bubble.className = 'bubble ' + (role === 'user' ? 'from-user' : 'from-tutor');
         var body = document.createElement('div');
         body.className = 'bubble-text';
-        body.textContent = text;
+        if (role === 'user') body.textContent = text;
+        else languageParts(text).forEach(function (part) {
+            var node = document.createTextNode(part.text);
+            if (part.marked && part.target) {
+                var word = document.createElement('span');
+                word.className = 'bubble-target';
+                word.lang = state.languageFrom;
+                word.appendChild(node);
+                node = word;
+            }
+            body.appendChild(node);
+        });
         bubble.appendChild(body);
         // Hovoril po slovensky (podľa Whispera) — nech vidí, že to Lexi pochopila.
         if (role === 'user' && spokenLang && spokenLang !== state.languageFrom) {
@@ -359,6 +403,7 @@
         var turn = ++state.speechTurn;
         var chain = Promise.resolve();
         var started = false;
+        var inside = false;   // veta skončila uprostred {zátvoriek}
         var rate = RATE_BY_LEVEL[state.level] || 1;
         function queue(text, locale, speed) {
             LexiSpeech.chunks(text).forEach(function (part) {
@@ -371,7 +416,10 @@
                 }).then(function (played) {
                     if (played || turn !== state.speechTurn) return;
                     // Slovenčina cudzím hlasom by bola nezrozumiteľná, radšej ticho.
-                    if (locale === nativeLocale() && !LexiSpeech.hasVoiceFor(locale)) return;
+                    if (locale === nativeLocale() && !LexiSpeech.hasVoiceFor(locale)) {
+                        if (bilingual()) showVoiceHint(t('noNativeVoice'));
+                        return;
+                    }
                     var onBoundary = reduceMotion ? null : function (event) { onWord(event, part); };
                     return LexiSpeech.speakAsync(part, locale, speed, onBoundary);
                 });
@@ -386,10 +434,17 @@
                     setAvatar('speaking', t('speaking'));
                     if (mic.phase === 'paused') mic.phase = 'watch';
                 }
-                queue(text, LexiSpeech.toLocale(state.languageFrom, 'en-US'), rate);
+                var parts = languageParts(text, inside);
+                inside = parts.inside;
+                parts.forEach(function (part) {
+                    if (!/[^\s.,;:!?…"'„“”‚‘’()\-–—]/.test(part.text)) return;   // samotná čiarka či bodka
+                    if (part.target) queue(part.text.trim(), LexiSpeech.toLocale(state.languageFrom, 'en-US'), rate);
+                    // Čiarka pred zátvorkou patrí k predošlej časti, hlas by ju čítal ako prázdno.
+                    else queue(part.text.replace(/^[\s.,;:!?…)]+/, '').trim(), nativeLocale(), 1);
+                });
             },
             end: function (help) {
-                if (help) queue(help, nativeLocale(), 1);
+                if (help) queue(plain(help), nativeLocale(), 1);
                 return chain.then(function () {
                     if (turn !== state.speechTurn) return;
                     resetLip();
@@ -406,6 +461,8 @@
         speech.push(text);
         return speech.end(help);
     }
+
+    function bilingual() { return $('bothToggle').checked && !state.lite; }
 
     function continuous() { return $('handsFreeToggle').checked && canRecord && !state.lite; }
 
@@ -813,6 +870,7 @@
             method: 'POST',
             body: JSON.stringify({
                 level: $('levelSelect').value, language_from: $('languageSelect').value, category_id: state.setId,
+                bilingual: bilingual(),
             }),
         }).then(function (body) {
             state.sessionId = body.session_id;
@@ -850,7 +908,7 @@
 
         var reply = null;
         var request = apiStream('/sessions/' + state.sessionId + '/messages/stream', {
-            method: 'POST', body: JSON.stringify({ text: text }),
+            method: 'POST', body: JSON.stringify({ text: text, bilingual: bilingual() }),
         }, function (event) {
             if (!reply) reply = openReply();
             reply[event.type](event.text);
@@ -926,6 +984,7 @@
         // bez PLUS hlasový vstup nemá, tam je to zámer, nie chyba.
         $('handsFreeWrap').hidden = !canRecord || state.lite;
         $('micBtn').hidden = !canRecord || state.lite;
+        $('bothWrap').hidden = state.lite;
         if (!canRecord && !state.lite) showVoiceHint(t('noMic'));
         $('memoryCard').hidden = true;
         $('endLabel').textContent = state.lite ? t('newLite') : $('endLabel').getAttribute('data-' + lang);
@@ -943,6 +1002,7 @@
         if (state.setId) $('setupFocus').textContent = t('setFocus')(state.setName);
         // Nad sadou sa hovorí jazykom jej slovíčok — výber jazyka by klamal.
         $('languageField').hidden = !!state.setId;
+        $('speakField').hidden = state.lite;
         // Pokyny sú len s pamäťou a len na úvodnej obrazovke, nie nad sadou.
         $('commandBox').hidden = state.lite || !!state.setId;
         $('memoryCard').hidden = state.lite;
@@ -1127,12 +1187,21 @@
         var saved = JSON.parse(localStorage.getItem('wk_tutor_voice') || '{}');
         if (typeof saved.voice === 'boolean') $('voiceToggle').checked = saved.voice;
         if (typeof saved.handsFree === 'boolean') $('handsFreeToggle').checked = saved.handsFree;
+        if (typeof saved.both === 'boolean') $('bothToggle').checked = saved.both;
     } catch (e) {}
-    ['voiceToggle', 'handsFreeToggle'].forEach(function (id) {
+    // Jedna voľba na dvoch miestach: výber pred rozhovorom, prepínač v ňom.
+    $('speakSelect').value = $('bothToggle').checked ? 'both' : 'target';
+    $('speakSelect').addEventListener('change', function () {
+        $('bothToggle').checked = this.value === 'both';
+        $('bothToggle').dispatchEvent(new Event('change'));
+    });
+    $('bothToggle').addEventListener('change', function () { $('speakSelect').value = this.checked ? 'both' : 'target'; });
+    ['voiceToggle', 'handsFreeToggle', 'bothToggle'].forEach(function (id) {
         $(id).addEventListener('change', function () {
             try {
                 localStorage.setItem('wk_tutor_voice', JSON.stringify({
                     voice: $('voiceToggle').checked, handsFree: $('handsFreeToggle').checked,
+                    both: $('bothToggle').checked,
                 }));
             } catch (e) {}
         });
